@@ -6,7 +6,7 @@ Options considered:
 
 1. **Android desktop mode + a launcher (Taskbar)** — Android apps in floating windows.
    Rejected as the main desktop: many apps are phone-shaped, no real desktop software,
-   and RedMagic's desktop mode support is minimal.
+   and the phone maker's desktop mode support is minimal.
 2. **Linux desktop in Termux (proot + Termux:X11)** — chosen. Real desktop apps and a real
    window manager (snapping, Alt+Tab, workspaces). Near-native speed, no root.
 3. **A real VM** — rejected. Android's VM framework (AVF) is effectively Pixel-only; QEMU

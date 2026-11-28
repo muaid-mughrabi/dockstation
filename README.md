@@ -1,8 +1,8 @@
 # Dockstation
 
-Turn a RedMagic 8 Pro (no root) into a pocket PC: plug it into a monitor over USB-C and get a
-real Linux desktop with overlapping, resizable windows — similar to Samsung DeX — while the phone
-itself stays a normal phone.
+Turn your phone into a pocket PC: plug it into a monitor over USB-C and get a real Linux
+desktop with overlapping, resizable windows, while the phone itself stays a normal phone. No root
+needed. Inspired by Samsung DeX.
 
 - **Linux on the monitor**: Debian 13 + XFCE + Brave, running inside Termux (no root, no VM).
 - **Phone stays usable**: touch and the on-screen keyboard keep working on the phone, while the
@@ -10,6 +10,10 @@ itself stays a normal phone.
 - **Android one click away**: switch the monitor to Android's own desktop and back.
 - **Plug and play**: plugging in the monitor starts everything; works after a reboot without a
   computer.
+
+![Linux desktop on a 27" monitor, driven by the phone: Brave, a terminal and the file manager](docs/screenshots/desktop.jpg)
+*The phone's Linux desktop on a 2560×1440 monitor: Brave, a terminal showing the phone's hardware,
+and the file manager — overlapping, resizable windows.*
 
 ## Daily use
 
@@ -20,12 +24,56 @@ itself stays a normal phone.
 | Use the keyboard/mouse for the phone instead | Swipe down on the phone → switch off the **Monitor input** quick-settings tile. Switch it on again to return to normal. |
 | Switch the monitor to Android | Click the **Android** (phone) button at the end of the dock, or press **Ctrl+Alt+A**. Linux keeps running. Android apps open full screen there. |
 | Switch back to Linux | On Android's monitor desktop, open the app drawer (round button) → **Linux Desktop**. |
-| Stop using the monitor | Unplug. Linux keeps running (apps stay open, like DeX); the phone returns to its home screen. |
+| Stop using the monitor | Unplug. Linux keeps running (apps stay open); the phone returns to its home screen. |
 | After a phone reboot | Nothing: the Dockstation app opens Termux once at boot, which starts everything. |
+
+![Code editor and htop side by side](docs/screenshots/coding.jpg)
+*Real desktop software runs natively on the phone's ARM CPU: a code editor next to `htop`.*
+
+## What you need
+
+- An Android phone (Android 14 or newer) with **video output over USB-C** (DisplayPort alt mode) —
+  or a Miracast-capable phone, see below — and a monitor, keyboard and mouse.
+- About 6 GB of free storage.
+- No root.
+
+### Is the Dockstation app standalone?
+
+No. The heavy lifting is done by existing open-source apps, and Dockstation ties them together:
+
+| Component | Role |
+|---|---|
+| [Termux](https://termux.dev) | Linux environment on Android; runs the background helper `dockstationd` |
+| [Termux:X11](https://github.com/termux/termux-x11) | Shows the Linux desktop (X11) on the screen |
+| Debian 13 via `proot-distro` | The Linux distribution (XFCE, Brave, …) inside Termux |
+| **Dockstation app** (this repo, `app/`) | Opens Linux or Android on the monitor, starts everything at boot, keeps keyboard/mouse on the monitor |
+
+### Does it need developer mode?
+
+It needs Android's **Developer options menu** — but **not a computer, root or USB debugging**.
+Every switch can be flipped on the phone itself (Settings › About phone › tap *Build number* 7
+times to show the menu):
+
+| Developer option | Needed for |
+|---|---|
+| Force desktop mode | The monitor shows its own desktop instead of mirroring the phone |
+| Disable child process restrictions | Android 14+ otherwise kills Linux's processes (more than 32) |
+| Suspend execution for cached apps → off | Some manufacturers (e.g. ZTE/Nubia) otherwise freeze Termux |
+| Enable freeform windows → off | Keeps the Linux view from shrinking into a small window |
+| Stay awake | The monitor goes black when the phone sleeps |
+
+Everything else is ordinary settings: *Display over other apps* and *Accessibility* for the
+Dockstation app (on Android 13+, first tap *Allow restricted settings* in its app info, because
+it is installed from outside the Play Store), and *Battery › Unrestricted* for Termux,
+Termux:X11 and Dockstation.
+
+The setup scripts in this repo currently drive these steps from a computer over adb
+(`android/settings.sh`); a phone-only installer is planned.
 
 ## Wireless (casting) instead of USB-C
 
-Android on this phone supports **Miracast** wireless displays, which Android treats as a second
+Android supports **Miracast** wireless displays on many phones (including the one this was built
+on), which Android treats as a second
 screen like the USB-C monitor; Dockstation detects them too (`type WIFI`). Start it from Android's
 **Cast / Wireless display** settings with a Miracast receiver: most smart TVs, a Windows PC
 ("Wireless Display" app), or a Miracast dongle. Expect some lag (video is compressed over Wi-Fi):

@@ -1,4 +1,7 @@
-# Device
+# Tested device
+
+The phone and monitor this project was built and tested on. Other Android 14+ phones with
+USB-C video output should work the same way; details may differ by manufacturer.
 
 Recorded 2026-11-28.
 
