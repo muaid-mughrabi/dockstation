@@ -147,7 +147,7 @@ in `uniqueId "local:<id>"` of the `type EXTERNAL` line in `adb shell cmd display
 | Monitor black | Phone slept → *Stay awake* (in `settings.sh apply`) |
 | Linux view is a small window / wrong size | Floating windows on → `settings.sh apply` (turns them off) |
 | Picture frozen, only the pointer moves | Viewer lost the X server after a restart → `adb shell am force-stop com.termux.x11`, then `am broadcast … --es cmd linux` |
-| Mouse on the phone after plugging in | App ≥ 0.6 fixes it automatically; else `am broadcast … --es cmd linux` |
+| Mouse on the phone after plugging in | App ≥ 0.14 takes it over automatically (status `mouse=taken`); needs `hidden_api_policy=1` from `settings.sh apply` (status `mouse=unsupported` without) |
 | App's accessibility service off after an update | Run `android/install-app.sh` (re-applies it) |
 | XFCE panel empty, settings don't apply | D-Bus under proot → fixed by `debian/provision.sh` (re-run `install-desktop.sh`) |
 | XFCE never finishes starting | OpenGL DRI3 hang → `LIBGL_DRI3_DISABLE=1` (set by `provision.sh`) |

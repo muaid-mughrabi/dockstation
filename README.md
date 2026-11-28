@@ -128,7 +128,8 @@ Miracast**: it only mirrors the phone screen and cannot be a separate desktop.
 | Child process restrictions off (phantom process killer) | Android killed Termux's processes beyond 32. |
 | Suspend execution for cached apps **off** (app freezer) | ZTE's freezer froze Termux — desktop, sshd and all — despite its foreground service. |
 | Battery "Unrestricted" for Termux, Termux:X11, Dockstation | Background work. |
-| Accessibility: Termux:X11 KeyInterceptor, Dockstation input | System shortcuts go to Linux; keyboard forwarding while you use the phone. |
+| Accessibility: Termux:X11 KeyInterceptor, Dockstation input | System shortcuts go to Linux; keyboard forwarding while you use the phone; mouse kept on Linux. |
+| Hidden API policy (`hidden_api_policy=1`) | Lets the app watch the mouse; Android sometimes puts it on the phone after re-plugging, and the app then drives Linux's pointer itself. |
 
 ## Status
 
