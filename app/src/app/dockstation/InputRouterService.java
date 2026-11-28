@@ -45,6 +45,7 @@ public final class InputRouterService extends AccessibilityService {
     protected void onServiceConnected() {
         link = new InputLink(this);
         audio = new AudioBridge(this);   // Linux's "Phone speaker" output
+        main.postDelayed(audioWatchdog, 5000);
         devices = new Devices(this);
         getSystemService(InputManager.class).registerInputDeviceListener(devices, main);
         getSystemService(DisplayManager.class).registerDisplayListener(devices, main);
@@ -65,8 +66,26 @@ public final class InputRouterService extends AccessibilityService {
      * bring the monitor's front app forward again: that puts Android's mouse on the monitor
      * without taking the phone's keyboard focus.
      */
+    private final Runnable audioWatchdog = new AudioWatchdog(this);
+
+    /** Every 5 s: restart the phone-speaker player if an Android audio call has it stuck. */
+    private static final class AudioWatchdog implements Runnable {
+        private final InputRouterService s;
+
+        AudioWatchdog(InputRouterService s) {
+            this.s = s;
+        }
+
+        @Override
+        public void run() {
+            if (s.audio != null) s.audio.restartIfStuck(5000);
+            s.main.postDelayed(this, 5000);
+        }
+    }
+
     private void scheduleMouseFix() {
         main.removeCallbacks(mouseFix);
+        main.removeCallbacks(audioWatchdog);
         if (audio != null) audio.stop();
         main.postDelayed(mouseFix, 1500);
     }
@@ -80,9 +99,10 @@ public final class InputRouterService extends AccessibilityService {
 
         @Override
         public void run() {
-            if (!Prefs.monitorInput(s)) return;
+            // Not tied to the "Monitor input" tile: that switches keyboard forwarding only.
             int monitor = Screens.externalDisplay(s);
             if (monitor < 0) return;
+            if (s.audio != null) s.audio.kick();   // phone-speaker player may be stuck after re-routing
             s.mouseFixes++;
             Log.i(Screens.TAG, "putting the mouse on display " + monitor);
             Screens.bringFrontAppForward(s, monitor, s.lastFront);
@@ -113,10 +133,9 @@ public final class InputRouterService extends AccessibilityService {
 
         @Override
         public void onDisplayAdded(int displayId) {
-            if (displayId == Screens.externalDisplay(s)) {
-                s.scheduleMouseFix();
-                if (s.audio != null) s.audio.kick();   // phone-speaker player may be stuck
-            }
+            // Don't check whether it is the monitor yet: right after it appears Android has not
+            // finished setting the display up. MouseFix runs 1.5 s later and looks then.
+            if (displayId != Display.DEFAULT_DISPLAY) s.scheduleMouseFix();
         }
 
         @Override

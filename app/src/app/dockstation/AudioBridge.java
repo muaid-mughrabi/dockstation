@@ -58,6 +58,16 @@ final class AudioBridge {
         if (!connected) restart();
     }
 
+    /** Restart if the player has been stuck in an Android audio call (or socket close) too long. */
+    void restartIfStuck(long ms) {
+        String st = stage;
+        boolean blocking = "release-track".equals(st) || "new-track".equals(st) || "close-socket".equals(st);
+        if (blocking && System.currentTimeMillis() - stageSince > ms) {
+            lastError = "stuck-in-" + st;
+            restart();
+        }
+    }
+
     void stop() {
         running = false;
         if (thread != null) thread.interrupt();
@@ -89,6 +99,11 @@ final class AudioBridge {
             return b.running && b.generation == gen;
         }
 
+        /** Report progress only while this is the current player (an abandoned one stays quiet). */
+        private void st(String stage) {
+            if (current()) b.stage(stage);
+        }
+
         @Override
         public void run() {
             while (current()) {
@@ -96,14 +111,14 @@ final class AudioBridge {
                 AudioTrack track = null;
                 try {
                     b.attempts++;
-                    b.stage("connect");
+                    st("connect");
                     s.connect(new InetSocketAddress("127.0.0.1", PORT), 1000);
                     s.setSoTimeout(500);
-                    b.stage("new-track");
+                    st("new-track");
                     track = newTrack(c);
                     if (!current()) return;
                     b.connected = true;
-                    b.stage("pump");
+                    st("pump");
                     pump(s.getInputStream(), track);
                 } catch (IOException e) {
                     // receiver not running (desktop stopped) or the track died: try again later
@@ -119,16 +134,16 @@ final class AudioBridge {
                         b.connected = false;
                         b.playing = false;
                     }
-                    b.stage("close-socket");
+                    st("close-socket");
                     try {
                         s.close();
                     } catch (IOException ignored) {
                     }
-                    b.stage("release-track");
+                    st("release-track");
                     if (track != null) track.release();
                 }
                 if (!current()) return;
-                b.stage("wait");
+                st("wait");
                 sleep(3000);
             }
         }

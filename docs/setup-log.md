@@ -368,3 +368,15 @@ player's stage, attempts and last error (`phoneSpeaker=playing,stage=pump(4s),at
 Unplugging now pauses media like unplugging headphones: dockstationd runs
 `playerctl --all-players pause` in the session (MPRIS; Brave is `brave.instanceN`). `playerctl` is
 installed by `debian/dockstation-linux.sh`.
+
+### App 0.13
+
+Status after a re-plug showed `mouseFixes=0` and the player `stage=release-track(76s)`:
+- The mouse fix was skipped because it was tied to the "Monitor input" tile (keyboard forwarding),
+  which was off. It now always runs while a monitor is connected.
+- `onDisplayAdded` compared the new display with `externalDisplay()` immediately, when Android
+  had not finished setting it up, so neither the mouse fix nor the player restart fired. It now
+  schedules the check 1.5 s later.
+- Confirmed: the player hangs in `AudioTrack.release()` while Android re-routes. A 5 s watchdog
+  starts a fresh player when one is stuck in an Android audio call; an abandoned thread no
+  longer overwrites the status.

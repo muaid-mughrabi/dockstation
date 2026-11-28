@@ -3,8 +3,8 @@
      (open an activity on a chosen display), on request of dockstationd in Termux. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.dockstation"
-    android:versionCode="12"
-    android:versionName="0.12">
+    android:versionCode="13"
+    android:versionName="0.13">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Only for local connections (127.0.0.1): dockstation-input, and Linux's phone-speaker audio. -->
