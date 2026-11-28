@@ -1,6 +1,8 @@
 package app.dockstation;
 
 import android.accessibilityservice.AccessibilityService;
+import android.hardware.display.DisplayManager;
+import android.hardware.input.InputManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -24,9 +26,9 @@ import java.util.List;
  * The phone keeps its focus, so touch and its on-screen keyboard work normally. When the monitor
  * has focus, keys take Android's normal path to Termux:X11.
  *
- * The mouse is not touched: Android keeps it on the monitor, where it reaches Termux:X11 directly
- * (which hides Android's arrow and draws Linux's cursor). Intercepting it as well showed two
- * cursors — Android still drew its own arrow for the intercepted mouse.
+ * The mouse is never taken (that showed two cursors): Android keeps it on the monitor, where it
+ * reaches Termux:X11 directly. When a monitor or mouse is connected, the monitor's front app is
+ * brought forward so that Android assigns the mouse to the monitor (see scheduleMouseFix).
  *
  * On/off: "Monitor input" quick-settings tile ({@link Prefs#monitorInput}).
  */
@@ -42,7 +44,80 @@ public final class InputRouterService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         link = new InputLink(this);
+        devices = new Devices(this);
+        getSystemService(InputManager.class).registerInputDeviceListener(devices, main);
+        getSystemService(DisplayManager.class).registerDisplayListener(devices, main);
         main.post(check);
+    }
+
+    // ---- mouse: keep it on the monitor ----
+
+    private Devices devices;
+    private int mouseFixes;   // for "status"
+    private final Runnable mouseFix = new MouseFix(this);
+
+    /**
+     * Android gives a newly connected mouse to whichever screen has focus. The keyboard and mouse
+     * usually hang off the monitor's USB hub, so after plugging in they appear a moment after the
+     * monitor — often while the phone has focus. Shortly after a monitor or a mouse is connected,
+     * bring the monitor's front app forward again: that puts Android's mouse on the monitor
+     * without taking the phone's keyboard focus.
+     */
+    private void scheduleMouseFix() {
+        main.removeCallbacks(mouseFix);
+        main.postDelayed(mouseFix, 1500);
+    }
+
+    private static final class MouseFix implements Runnable {
+        private final InputRouterService s;
+
+        MouseFix(InputRouterService s) {
+            this.s = s;
+        }
+
+        @Override
+        public void run() {
+            if (!Prefs.monitorInput(s)) return;
+            int monitor = Screens.externalDisplay(s);
+            if (monitor < 0) return;
+            s.mouseFixes++;
+            Log.i(Screens.TAG, "putting the mouse on display " + monitor);
+            Screens.bringFrontAppForward(s, monitor, s.lastFront);
+        }
+    }
+
+    private static final class Devices
+            implements InputManager.InputDeviceListener, DisplayManager.DisplayListener {
+        private final InputRouterService s;
+
+        Devices(InputRouterService s) {
+            this.s = s;
+        }
+
+        @Override
+        public void onInputDeviceAdded(int id) {
+            InputDevice d = InputDevice.getDevice(id);
+            if (d != null && d.supportsSource(InputDevice.SOURCE_MOUSE) && fromExternal(d)) {
+                s.scheduleMouseFix();
+            }
+        }
+
+        @Override
+        public void onInputDeviceRemoved(int id) {}
+
+        @Override
+        public void onInputDeviceChanged(int id) {}
+
+        @Override
+        public void onDisplayAdded(int displayId) {
+            if (displayId == Screens.externalDisplay(s)) s.scheduleMouseFix();
+        }
+
+        @Override
+        public void onDisplayRemoved(int displayId) {}
+
+        @Override
+        public void onDisplayChanged(int displayId) {}
     }
 
     @Override
@@ -61,6 +136,11 @@ public final class InputRouterService extends AccessibilityService {
     @Override
     public void onDestroy() {
         main.removeCallbacks(check);
+        main.removeCallbacks(mouseFix);
+        if (devices != null) {
+            getSystemService(InputManager.class).unregisterInputDeviceListener(devices);
+            getSystemService(DisplayManager.class).unregisterDisplayListener(devices);
+        }
         if (link != null) link.close();
         super.onDestroy();
     }
@@ -75,7 +155,8 @@ public final class InputRouterService extends AccessibilityService {
                 + " monitor=" + Screens.externalDisplay(c)
                 + " lastFocusedDisplay=" + (s != null ? s.lastFocused : -2)
                 + " lastFront=" + (s != null ? s.lastFront : null)
-                + " sent=" + (s != null && s.link != null ? s.link.sent() : 0);
+                + " sent=" + (s != null && s.link != null ? s.link.sent() : 0)
+                + " mouseFixes=" + (s != null ? s.mouseFixes : 0);
     }
 
     /** Re-evaluate now (e.g. after the tile was switched). */

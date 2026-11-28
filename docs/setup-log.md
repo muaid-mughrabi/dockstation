@@ -282,3 +282,20 @@ accessibility filtering), and Linux drew its cursor from the forwarded motion. F
 display stays the monitor (`PointerChoreographer: Pointer Display ID: 4`, `FocusedDisplayId: 0`),
 so the mouse reaches Termux:X11 directly, which hides Android's arrow. App 0.5 forwards only the
 keyboard. Clicking on the monitor makes it the focused display again, as with two screens.
+
+## 17. Mouse back on the phone after re-plugging
+
+The keyboard and mouse hang off the monitor's USB hub, so after plugging in they appear a moment
+*after* the monitor. Android gives a newly connected mouse to the focused display — the phone —
+even though dockstationd had already put Linux on the monitor. Bringing the monitor's front app
+forward again assigns the mouse to the monitor (`Pointer Display ID` → the monitor) without
+taking the phone's keyboard focus.
+
+App 0.6: `InputRouterService` listens for new mice (`InputManager.InputDeviceListener`) and new
+monitors (`DisplayManager.DisplayListener`) and, 1.5 s later, brings the monitor's front app
+forward (Linux, Android's monitor desktop, or whatever app is there). Observing the mouse
+directly would need `setObservedMotionEventSources` / `MotionEvent.getDisplayId()`, which the
+public API 35 jar does not expose.
+
+Updating the app can make Android drop its accessibility service from the enabled list;
+`android/install-app.sh` builds, installs and re-applies everything.

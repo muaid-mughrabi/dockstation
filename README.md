@@ -150,7 +150,7 @@ Miracast**: it only mirrors the phone screen and cannot be a separate desktop.
 | `debian/provision.sh` | Debian | Packages, XFCE, locale, user, proot fixes (D-Bus, OpenGL), `gpu` |
 | `debian/dockstation-linux.sh` | Debian | `dockstation` command, Android dock button, Ctrl+Alt+A, `dockstation-input` |
 | `debian/apps/brave.sh` | Debian | Brave with the flags proot needs |
-| `android/*.sh` | Computer | adb discovery, Android settings (apply/revert), SSH/push helpers |
+| `android/*.sh` | Computer | adb discovery, Android settings (apply/revert), SSH/push helpers, `install-app.sh` |
 | `docs/` | — | Device facts, decisions, setup log, benchmarks |
 
 ## Setting up a phone

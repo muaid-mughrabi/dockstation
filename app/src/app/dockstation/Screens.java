@@ -44,6 +44,30 @@ final class Screens {
         start(c, i, displayId, true);
     }
 
+    /**
+     * Bring whatever is in front on the display ({@code frontPackage}; null = unknown, Linux
+     * assumed) to the front again. Moves Android's mouse to that display; keyboard focus stays.
+     */
+    static void bringFrontAppForward(Context c, int displayId, String frontPackage) {
+        if (frontPackage == null || TERMUX_X11.getPackageName().equals(frontPackage)) {
+            showLinux(c, displayId);
+            return;
+        }
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_SECONDARY_HOME);
+        List<ResolveInfo> homes = c.getPackageManager().queryIntentActivities(home, 0);
+        if (!homes.isEmpty() && frontPackage.equals(homes.get(0).activityInfo.packageName)) {
+            showAndroid(c, displayId);
+            return;
+        }
+        Intent i = c.getPackageManager().getLaunchIntentForPackage(frontPackage);
+        if (i == null) {
+            showLinux(c, displayId);
+            return;
+        }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        start(c, i, displayId, false);
+    }
+
     /** Show Android's own desktop (the secondary-display launcher) on the display. */
     static void showAndroid(Context c, int displayId) {
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_SECONDARY_HOME);
