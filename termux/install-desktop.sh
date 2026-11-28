@@ -1,0 +1,29 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Install the Debian container and the XFCE desktop. Runs inside Termux; safe to re-run.
+#
+#   install-desktop.sh [linux-user]      (default user: $LINUX_USER or "user")
+#
+# Expects debian-provision.sh next to this script (android/termux.sh push copies it).
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+LINUX_USER=${1:-${LINUX_USER:-user}}
+CONTAINER=debian
+
+pkg install -y proot-distro pulseaudio termux-x11-nightly
+
+if ! proot-distro list 2>&1 | sed "s/\x1b\[[0-9;]*[A-Za-z]//g" | grep -qw "$CONTAINER"; then
+  proot-distro install -n "$CONTAINER" debian:stable
+fi
+
+LOCALE=$(getprop persist.sys.locale | tr '-' '_').UTF-8
+[[ $LOCALE == *_* ]] || LOCALE=en_US.UTF-8
+
+proot-distro login --isolated \
+  -e LINUX_USER="$LINUX_USER" \
+  -e TZ_NAME="$(getprop persist.sys.timezone)" \
+  -e LOCALE="$LOCALE" \
+  "$CONTAINER" -- bash -s < "$HERE/debian-provision.sh"
+
+mkdir -p "$HOME/.pocket-desktop"
+echo "$LINUX_USER" > "$HOME/.pocket-desktop/linux-user"
+echo "Desktop installed for user '$LINUX_USER'. Start it with: ~/pocket-desktop/desktop.sh start"

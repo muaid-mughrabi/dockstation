@@ -1,0 +1,53 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Start/stop the whole pocket desktop. Runs inside Termux.
+#
+#   desktop.sh start    X server + audio + XFCE session in Debian, then show it
+#   desktop.sh stop     end the XFCE session, audio and X server
+#   desktop.sh status
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+STATE="$HOME/.pocket-desktop"; mkdir -p "$STATE"
+SESSION_PID="$STATE/session.pid"
+LINUX_USER=$(cat "$STATE/linux-user" 2>/dev/null || echo user)
+
+# On the Play Store build of Termux, programs run via Android's linker, so the process name is
+# not the program name: match on the full command path instead of using pgrep -x.
+pulse_pids() { pgrep -f "^$PREFIX/bin/pulseaudio( |\$)"; }
+session_running() { [[ -f $SESSION_PID ]] && kill -0 "$(cat "$SESSION_PID")" 2>/dev/null; }
+
+case "${1:-status}" in
+  start)
+    termux-wake-lock 2>/dev/null || true          # keep Termux alive in the background
+    "$HERE/x11.sh" start || exit 1
+    # Audio: Debian apps talk to Termux's PulseAudio over localhost.
+    # Run it detached in the foreground mode: "--start" daemonises but dies with the shell
+    # that launched it (e.g. an SSH session).
+    if ! pulse_pids > /dev/null; then
+      setsid pulseaudio --exit-idle-time=-1 \
+        --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" \
+        > "$STATE/pulseaudio.log" 2>&1 < /dev/null &
+    fi
+    if session_running; then
+      echo "XFCE already running (pid $(cat "$SESSION_PID"))"
+    else
+      setsid proot-distro login --isolated --shared-tmp --user "$LINUX_USER" \
+        -e DISPLAY=:0 -e PULSE_SERVER=tcp:127.0.0.1 -e NO_AT_BRIDGE=1 -e LIBGL_DRI3_DISABLE=1 \
+        debian -- dbus-launch --exit-with-session startxfce4 > "$STATE/xfce.log" 2>&1 < /dev/null &
+      echo $! > "$SESSION_PID"
+      echo "XFCE started (pid $!) as $LINUX_USER"
+    fi
+    # Bring the Termux:X11 view to the front (on the monitor if Android puts it there).
+    am start -n com.termux.x11/.MainActivity > /dev/null 2>&1 || true ;;
+  stop)
+    if session_running; then kill -- -"$(cat "$SESSION_PID")" 2>/dev/null || kill "$(cat "$SESSION_PID")"; fi
+    rm -f "$SESSION_PID"
+    pulse_pids | xargs -r kill 2>/dev/null || true
+    "$HERE/x11.sh" stop
+    termux-wake-unlock 2>/dev/null || true
+    echo "Desktop stopped" ;;
+  status)
+    echo "X server: $("$HERE/x11.sh" status)"
+    if session_running; then echo "XFCE:     running (pid $(cat "$SESSION_PID"))"; else echo "XFCE:     stopped"; fi
+    pulse_pids > /dev/null && echo "Audio:    running" || echo "Audio:    stopped" ;;
+  *) echo "usage: $0 start|stop|status" >&2; exit 2 ;;
+esac

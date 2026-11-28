@@ -25,7 +25,8 @@ Linux desktop running inside Termux.
 | Stay awake while charging (monitor no longer goes black) | done |
 | Termux:X11 installed, fullscreen 2560x1440 on the monitor | done |
 | X server works with the Google Play build of Termux | verified |
-| Debian + XFCE desktop | next |
+| Debian 13 + XFCE desktop (isolated container) | done |
+| Audio (PulseAudio over localhost) | running, untested with sound |
 | Apps (Firefox, VS Code, LibreOffice), GPU acceleration | planned |
 | One-tap start/stop from the phone | planned |
 
@@ -39,6 +40,10 @@ Linux desktop running inside Termux.
 | `android/termux.sh` | Mac | SSH into Termux, or `push` the `termux/` scripts to the phone |
 | `termux/x11.sh` | Phone | `start` / `stop` / `status` of the X server |
 | `termux/x11-prefs.sh` | Phone | Termux:X11 preferences for monitor use |
+| `termux/install-desktop.sh` | Phone | Install the Debian container and run `debian/provision.sh` in it |
+| `termux/desktop.sh` | Phone | `start` / `stop` / `status` of the whole desktop (X, audio, XFCE) |
+| `termux/in-session.sh` | Phone | Run a command inside the live XFCE session (e.g. `xfconf-query`) |
+| `debian/provision.sh` | Debian | Packages, XFCE, locale, user, and the proot fixes (D-Bus, OpenGL) |
 | `docs/` | — | Device facts, decisions and a setup log |
 
 ## Requirements

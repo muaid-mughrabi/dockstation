@@ -57,3 +57,37 @@ Result: X screen 2560x1440 fullscreen on the monitor.
 - Termux's `xterm` is actually `aterm` (no `-fa`/`-fs` font options).
 - Launched as a floating window, Termux:X11 only gets 2560x1265; launch with
   `--windowingMode 1` and the `fullscreen` preference to get the full 2560x1440.
+
+## 6. Debian + XFCE
+
+```
+android/termux.sh push
+android/termux.sh '~/pocket-desktop/install-desktop.sh muaid'   # ~15 min, ~1.5 GB
+android/termux.sh '~/pocket-desktop/desktop.sh start'
+android/show-desktop.sh
+```
+
+Debian 13 runs `--isolated` (only Termux's tmp dir is shared, for the X11 and D-Bus sockets),
+so the container cannot see the Termux home directory or phone storage.
+
+### Gotchas found
+
+- **proot-distro 5.x** installs from Docker images (`debian:stable`) and, by default, shares
+  the Termux home directory and most of the Android filesystem. Use `--isolated`.
+- `proot-distro list` writes to stderr.
+- **D-Bus under proot**: the session bus rejects clients because proot fakes the uid but the
+  kernel reports the real Android uid. Symptoms: black/empty top panel, `xfconf-query` hangs or
+  says "The connection is closed", settings don't apply. Fixed by
+  `/etc/dbus-1/session-local.conf` (anonymous auth + `allow user="*"`).
+- **OpenGL**: without `libgl1`, xfwm4's compositor aborts (clicks then do nothing, the mouse
+  only moves). With Mesa installed, every OpenGL probe hangs on Termux:X11's DRI3 — the XFCE
+  session never finishes starting. `LIBGL_DRI3_DISABLE=1` (in `/etc/environment` and the
+  session) gives working software OpenGL (llvmpipe, OpenGL 4.5).
+- On the Play Store Termux, programs run via Android's linker, so `pgrep -x <name>` never
+  matches. Match the full path: `pgrep -f "^$PREFIX/bin/pulseaudio( |$)"`.
+- A stale `$PREFIX/tmp/.X11-unix/X0` after stopping X makes the next start look ready before
+  it is; `x11.sh` now removes it and waits until `xdpyinfo` answers.
+- Commands run in a second `proot-distro login` die when it exits (`--kill-on-exit`), so
+  long-running desktop programs must be started from inside the session.
+- `adb screencap` shows the top ~56 px of the monitor black even though the panel is drawn
+  there; trust the monitor, not the screenshot, for that strip.
