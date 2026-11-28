@@ -24,6 +24,19 @@ token() {
   cat "$TOKEN_FILE"
 }
 
+# PulseAudio: Termux's defaults + the TCP socket Debian uses + a "Phone speaker" output whose
+# sound the Dockstation app plays on the built-in speaker (Android otherwise sends everything to
+# its current output, e.g. the monitor). See app/…/AudioBridge.java.
+write_pulse_config() {
+  cat > "$STATE/dockstation.pa" <<EOF
+.include $PREFIX/etc/pulse/default.pa
+load-module module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1
+load-module module-null-sink sink_name=phone_speaker rate=48000 channels=2 sink_properties='device.description="Phone speaker"'
+load-module module-simple-protocol-tcp listen=127.0.0.1 port=47812 record=true playback=false source=phone_speaker.monitor format=s16le rate=48000 channels=2
+update-sink-proplist OpenSL_ES_sink device.description="Android output (monitor, Bluetooth, headphones)"
+EOF
+}
+
 case "${1:-status}" in
   start)
     termux-wake-lock 2>/dev/null || true          # keep Termux alive in the background
@@ -32,8 +45,8 @@ case "${1:-status}" in
     # Run it detached in the foreground mode: "--start" daemonises but dies with the shell
     # that launched it (e.g. an SSH session).
     if ! pulse_pids > /dev/null; then
-      setsid pulseaudio --exit-idle-time=-1 \
-        --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" \
+      write_pulse_config
+      setsid pulseaudio --exit-idle-time=-1 -n -F "$STATE/dockstation.pa" \
         > "$STATE/pulseaudio.log" 2>&1 < /dev/null &
     fi
     # GPU: VirGL server draws with Android's Adreno driver; apps opt in with "gpu <app>"

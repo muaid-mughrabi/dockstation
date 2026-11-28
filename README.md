@@ -28,6 +28,8 @@ and the file manager — overlapping, resizable windows.*
 | Use the external keyboard for the phone instead | Swipe down on the phone → switch off the **Monitor input** quick-settings tile. Switch it on again to return to normal. |
 | Switch the monitor to Android | Click the **Android** (phone) button at the end of the dock, or press **Ctrl+Alt+A**. Linux keeps running. Android apps open full screen there. |
 | Switch back to Linux | On Android's monitor desktop, open the app drawer (round button) → **Linux Desktop**. |
+| Play sound on the phone instead of the monitor | Click the sound icon in Linux's top panel and pick **Phone speaker** (or **Android output** for the monitor, Bluetooth or headphones). |
+| Install VS Code | `android/termux.sh 'proot-distro login --isolated --shared-tmp -e LINUX_USER=<user> debian -- bash -s < ~/dockstation/apps/vscode.sh'` |
 | Stop using the monitor | Unplug. Linux keeps running (apps stay open); the phone returns to its home screen. |
 | After a phone reboot | Nothing: the Dockstation app opens Termux once at boot, which starts everything. |
 

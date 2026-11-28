@@ -27,6 +27,8 @@ chmod 755 /usr/local/bin/dockstation
 # keyboard and mouse here and they are injected into X (XTest). Local only, token-protected.
 export DEBIAN_FRONTEND=noninteractive
 apt-get install -y --no-install-recommends python3 python3-xlib >/dev/null
+# Sound: panel icon to pick the output (Android output / Phone speaker) and volume; full mixer.
+apt-get install -y --no-install-recommends xfce4-pulseaudio-plugin pavucontrol >/dev/null
 cat > /usr/local/bin/dockstation-input <<'PY'
 #!/usr/bin/env python3
 """Inject keyboard/mouse events from the Dockstation app into the X display.
@@ -93,6 +95,22 @@ q() { xfconf-query "$@"; }
 q -c xfce4-keyboard-shortcuts -p '/commands/custom/<Primary><Alt>a' -n -t string -s 'dockstation android'
 
 PANEL_DIR="$HOME/.config/xfce4/panel"
+# Sound icon in the top panel (panel-1), left of the clock, if there is none yet.
+if ! q -c xfce4-panel -l -v | grep -qE '^/plugins/plugin-[0-9]+ +pulseaudio$'; then
+  last=$(q -c xfce4-panel -l | sed -n 's|^/plugins/plugin-\([0-9]*\)$|\1|p' | sort -n | tail -1)
+  id=$(( ${last:-0} + 1 ))
+  q -c xfce4-panel -p "/plugins/plugin-$id" -n -t string -s pulseaudio
+  ids=$(q -c xfce4-panel -p /panels/panel-1/plugin-ids | grep -E '^[0-9]+$')
+  clock=$(q -c xfce4-panel -l -v | sed -nE 's|^/plugins/plugin-([0-9]+) +clock$|\1|p' | head -1)
+  args=()
+  for i in $ids; do
+    [[ $i == "$clock" ]] && args+=(-t int -s "$id")
+    args+=(-t int -s "$i")
+  done
+  [[ -n $clock ]] || args+=(-t int -s "$id")
+  q -c xfce4-panel -p /panels/panel-1/plugin-ids -n -a "${args[@]}"
+  restart_panel=1
+fi
 if ! ls "$PANEL_DIR"/launcher-*/dockstation-android.desktop > /dev/null 2>&1; then
   last=$(q -c xfce4-panel -l | sed -n 's|^/plugins/plugin-\([0-9]*\)$|\1|p' | sort -n | tail -1)
   id=$(( ${last:-0} + 1 ))
@@ -104,8 +122,9 @@ if ! ls "$PANEL_DIR"/launcher-*/dockstation-android.desktop > /dev/null 2>&1; th
   args=()
   for i in $ids $id; do args+=(-t int -s "$i"); done
   q -c xfce4-panel -p /panels/panel-2/plugin-ids -n -a "${args[@]}"
-  xfce4-panel -r
+  restart_panel=1
 fi
+[[ -z ${restart_panel:-} ]] || xfce4-panel -r
 SH
 chmod 755 /usr/local/bin/dockstation-session-setup
 

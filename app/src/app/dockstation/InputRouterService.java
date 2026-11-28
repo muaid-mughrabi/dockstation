@@ -44,6 +44,7 @@ public final class InputRouterService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         link = new InputLink(this);
+        audio = new AudioBridge(this);   // Linux's "Phone speaker" output
         devices = new Devices(this);
         getSystemService(InputManager.class).registerInputDeviceListener(devices, main);
         getSystemService(DisplayManager.class).registerDisplayListener(devices, main);
@@ -53,6 +54,7 @@ public final class InputRouterService extends AccessibilityService {
     // ---- mouse: keep it on the monitor ----
 
     private Devices devices;
+    private AudioBridge audio;
     private int mouseFixes;   // for "status"
     private final Runnable mouseFix = new MouseFix(this);
 
@@ -65,6 +67,7 @@ public final class InputRouterService extends AccessibilityService {
      */
     private void scheduleMouseFix() {
         main.removeCallbacks(mouseFix);
+        if (audio != null) audio.stop();
         main.postDelayed(mouseFix, 1500);
     }
 
@@ -156,7 +159,8 @@ public final class InputRouterService extends AccessibilityService {
                 + " lastFocusedDisplay=" + (s != null ? s.lastFocused : -2)
                 + " lastFront=" + (s != null ? s.lastFront : null)
                 + " sent=" + (s != null && s.link != null ? s.link.sent() : 0)
-                + " mouseFixes=" + (s != null ? s.mouseFixes : 0);
+                + " mouseFixes=" + (s != null ? s.mouseFixes : 0)
+                + " phoneSpeaker=" + (s != null && s.audio != null ? s.audio.status() : "off");
     }
 
     /** Re-evaluate now (e.g. after the tile was switched). */

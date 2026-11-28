@@ -312,3 +312,21 @@ accepts updates signed with the same key.
 To publish a new version: bump `versionCode`/`versionName` in `app/AndroidManifest.xml`,
 `android/install-app.sh --build`, copy `~/dockstation/app/build/dockstation.apk` from the phone,
 `gh release create vX.Y.Z dockstation-X.Y.apk`.
+
+## 19. Sound on the phone speaker; VS Code
+
+Android sends all app audio to its current output — the monitor when one is connected (silent if
+it has no speakers). Termux's `module-aaudio-sink` has no device option, so:
+- `desktop.sh` starts PulseAudio with `~/.dockstation/dockstation.pa`: Termux's defaults, the TCP
+  socket for Debian, a null sink **Phone speaker** (`phone_speaker`) and
+  `module-simple-protocol-tcp` streaming its monitor as raw s16le/48 kHz/stereo on
+  127.0.0.1:47812. (A description with spaces must be written
+  `sink_properties='device.description="Phone speaker"'` in a .pa file.)
+- App 0.7 (`AudioBridge`) reads that stream and plays it with an `AudioTrack` whose preferred
+  device is `TYPE_BUILTIN_SPEAKER`; it plays only while non-silent audio arrives.
+  `dumpsys media.audio_policy` showed the track's preferred port = "Speaker".
+- Debian gets `xfce4-pulseaudio-plugin` (sound icon in the top panel, output choice) and
+  `pavucontrol`.
+
+VS Code: `debian/apps/vscode.sh` (Microsoft's arm64 repo, `code` 1.148; launcher adds
+`--no-sandbox --password-store=basic`).
