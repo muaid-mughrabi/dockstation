@@ -1,0 +1,6 @@
+# Downloaded installers
+*.apk
+*.deb
+# Local scratch
+.DS_Store
+/tmp/
