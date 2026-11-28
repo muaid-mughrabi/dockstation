@@ -36,9 +36,13 @@ chmod 755 /usr/local/bin/code
 HOME_DIR=$(getent passwd "$LINUX_USER" | cut -d: -f6)
 APPS="$HOME_DIR/.local/share/applications"
 mkdir -p "$APPS"
-for f in code.desktop code-url-handler.desktop; do
-  [[ -f /usr/share/applications/$f ]] || continue
-  sed -E 's#/usr/share/code/code#/usr/local/bin/code#g' "/usr/share/applications/$f" > "$APPS/$f"
+# Override the menu entries with the launcher (names differ between VS Code versions:
+# code.desktop / com.microsoft.VSCode.desktop and their URL handlers).
+for f in /usr/share/applications/code.desktop /usr/share/applications/code-url-handler.desktop \
+         /usr/share/applications/com.microsoft.VSCode*.desktop; do
+  [[ -f $f ]] || continue
+  sed -E 's#^(Exec|TryExec)=/usr/share/code/code#\1=/usr/local/bin/code#; s#^(Exec=)/usr/bin/code#\1/usr/local/bin/code#' \
+    "$f" > "$APPS/$(basename "$f")"
 done
 chown -R "$LINUX_USER:$LINUX_USER" "$HOME_DIR/.local"
 echo "== VS Code $(dpkg-query -W -f='${Version}' code) installed"
