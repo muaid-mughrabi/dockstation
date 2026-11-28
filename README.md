@@ -170,3 +170,15 @@ other apps", append `termux/bashrc-snippet.sh` to Termux's `~/.bashrc`.
 - `android/settings.sh revert` restores the Android settings found before this project.
 - Uninstall the Dockstation app and Termux:X11; remove `~/dockstation`, `~/.dockstation` and the
   dockstation block in `~/.bashrc` in Termux; `proot-distro remove debian`.
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md) — free to use, change and share for any
+**non-commercial** purpose (personal use, study, research, hobby projects, non-profits). Keep the
+credit line below with any copy or changed version. Provided as is, without warranty or liability.
+For commercial use, please ask.
+
+> Required Notice: Copyright 2026 Muaid Mughrabi (https://github.com/muaid-mughrabi/dockstation)
+
+Dockstation builds on [Termux](https://termux.dev), [Termux:X11](https://github.com/termux/termux-x11),
+Debian and XFCE, each under its own license.
