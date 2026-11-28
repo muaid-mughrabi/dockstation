@@ -1,0 +1,66 @@
+#!/bin/bash
+# Install Brave from Brave's official APT repository (has arm64 builds) and make it work under
+# proot. Runs INSIDE Debian as root. Env: LINUX_USER. Safe to re-run.
+set -euo pipefail
+LINUX_USER=${LINUX_USER:?}
+export DEBIAN_FRONTEND=noninteractive
+KEYRING=/usr/share/keyrings/brave-browser-archive-keyring.gpg
+
+echo "== Brave repository"
+apt-get install -y --no-install-recommends curl ca-certificates
+curl -fsSLo "$KEYRING" https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
+cat > /etc/apt/sources.list.d/brave-browser-release.sources <<EOF
+Types: deb
+URIs: https://brave-browser-apt-release.s3.brave.com/
+Suites: stable
+Components: main
+Architectures: arm64
+Signed-By: $KEYRING
+EOF
+
+echo "== Brave"
+apt-get update
+apt-get install -y brave-browser
+
+echo "== proot launcher"
+# --no-sandbox            proot cannot provide the namespaces/seccomp Chromium's sandbox needs
+# --test-type             hides the "unsupported --no-sandbox" warning bar
+# --disable-dev-shm-usage Android has no /dev/shm
+# --password-store=basic  no system keyring here; Brave encrypts its own store
+cat > /usr/local/bin/brave <<'SH'
+#!/bin/sh
+exec /usr/bin/brave-browser-stable --no-sandbox --test-type --disable-dev-shm-usage \
+  --password-store=basic "$@"
+SH
+chmod 755 /usr/local/bin/brave
+
+# Menu entry that uses the launcher (overrides the packaged one by having the same file name).
+HOME_DIR=$(getent passwd "$LINUX_USER" | cut -d: -f6)
+APPS="$HOME_DIR/.local/share/applications"
+mkdir -p "$APPS"
+sed -E 's#^Exec=/usr/bin/brave-browser-stable#Exec=/usr/local/bin/brave#' \
+  /usr/share/applications/brave-browser.desktop > "$APPS/brave-browser.desktop"
+
+# Default browser for XFCE (the dock's web browser icon and links in other apps).
+mkdir -p "$HOME_DIR/.config/xfce4"
+HELPERS="$HOME_DIR/.config/xfce4/helpers.rc"
+touch "$HELPERS"
+sed -i '/^WebBrowser=/d' "$HELPERS"
+echo "WebBrowser=custom-WebBrowser" >> "$HELPERS"
+mkdir -p "$HOME_DIR/.local/share/xfce4/helpers"
+cat > "$HOME_DIR/.local/share/xfce4/helpers/custom-WebBrowser.desktop" <<'INI'
+[Desktop Entry]
+NoDisplay=true
+Version=1.0
+Encoding=UTF-8
+Type=X-XFCE-Helper
+X-XFCE-Category=WebBrowser
+X-XFCE-CommandsWithParameter=/usr/local/bin/brave "%s"
+Icon=brave-browser
+Name=Brave
+X-XFCE-Commands=/usr/local/bin/brave
+INI
+chown -R "$LINUX_USER:$LINUX_USER" "$HOME_DIR/.local" "$HOME_DIR/.config"
+sudo -u "$LINUX_USER" xdg-mime default brave-browser.desktop x-scheme-handler/http x-scheme-handler/https text/html 2>/dev/null || true
+
+echo "== Brave $(dpkg-query -W -f='${Version}' brave-browser) installed"

@@ -97,3 +97,15 @@ so the container cannot see the Termux home directory or phone storage.
   does that. X and the desktop keep running meanwhile.
 - xfwm4's compositor is currently off (`use_compositing=false`) while diagnosing; with
   software rendering it mostly costs CPU (shadows, transparency).
+
+## 7. Brave
+
+```
+scp debian/apps/brave.sh <phone>:../usr/tmp/brave.sh
+android/termux.sh 'proot-distro login --isolated --shared-tmp -e LINUX_USER=muaid debian -- bash /tmp/brave.sh'
+```
+
+Installs `brave-browser` from Brave's APT repo (arm64), a `/usr/local/bin/brave` launcher
+with `--no-sandbox --test-type --disable-dev-shm-usage --password-store=basic`, a menu
+entry using it, and makes it XFCE's default web browser (dock icon, links).
+Brave 1.100.59 started from the dock and showed its welcome page.
