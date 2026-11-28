@@ -1,7 +1,6 @@
 package app.dockstation;
 
 import android.accessibilityservice.AccessibilityService;
-import android.accessibilityservice.AccessibilityServiceInfo;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -10,7 +9,6 @@ import android.util.SparseArray;
 import android.view.Display;
 import android.view.InputDevice;
 import android.view.KeyEvent;
-import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
@@ -18,13 +16,17 @@ import android.view.accessibility.AccessibilityWindowInfo;
 import java.util.List;
 
 /**
- * Keeps the external keyboard and mouse on the Linux desktop while you use the phone.
+ * Keeps the external keyboard on the Linux desktop while you use the phone.
  *
- * Android gives keyboard and mouse to whichever display has focus, and touching the phone gives
- * it focus. While the Linux desktop is in front on the monitor but the phone has focus, this
- * service takes the external keyboard and mouse events and sends them straight into Linux
- * (dockstation-input, XTest). The phone keeps its focus, so touch and its on-screen keyboard work
- * normally. When the monitor has focus, input takes Android's normal path to Termux:X11.
+ * Android sends keys to whichever display has focus, and touching the phone gives it focus. While
+ * the Linux desktop is in front on the monitor but the phone has focus, this service takes key
+ * events from external keyboards and sends them straight into Linux (dockstation-input, XTest).
+ * The phone keeps its focus, so touch and its on-screen keyboard work normally. When the monitor
+ * has focus, keys take Android's normal path to Termux:X11.
+ *
+ * The mouse is not touched: Android keeps it on the monitor, where it reaches Termux:X11 directly
+ * (which hides Android's arrow and draws Linux's cursor). Intercepting it as well showed two
+ * cursors — Android still drew its own arrow for the intercepted mouse.
  *
  * On/off: "Monitor input" quick-settings tile ({@link Prefs#monitorInput}).
  */
@@ -34,7 +36,6 @@ public final class InputRouterService extends AccessibilityService {
     private final Runnable check = new Check(this);
     private InputLink link;
     private boolean forwarding;
-    private float restX, restY;   // sub-pixel remainder of relative mouse motion
     private int lastFocused = -2;    // for "status"
     private String lastFront;
 
@@ -102,68 +103,6 @@ public final class InputRouterService extends AccessibilityService {
         return true;
     }
 
-    // ---- mouse (Android 14+: intercepted only while forwarding, see setForwarding) ----
-
-    @Override
-    public void onMotionEvent(MotionEvent e) {
-        if (!forwarding) return;
-        switch (e.getActionMasked()) {
-            case MotionEvent.ACTION_HOVER_MOVE:
-            case MotionEvent.ACTION_MOVE: {
-                float dx = 0, dy = 0;
-                for (int i = 0; i < e.getHistorySize(); i++) {
-                    dx += e.getHistoricalAxisValue(MotionEvent.AXIS_RELATIVE_X, i);
-                    dy += e.getHistoricalAxisValue(MotionEvent.AXIS_RELATIVE_Y, i);
-                }
-                dx += e.getAxisValue(MotionEvent.AXIS_RELATIVE_X);
-                dy += e.getAxisValue(MotionEvent.AXIS_RELATIVE_Y);
-                float speed = Prefs.pointerSpeed(this);
-                restX += dx * speed;
-                restY += dy * speed;
-                int ix = (int) restX, iy = (int) restY;
-                restX -= ix;
-                restY -= iy;
-                if (ix != 0 || iy != 0) link.send("m " + ix + " " + iy);
-                break;
-            }
-            case MotionEvent.ACTION_BUTTON_PRESS:
-            case MotionEvent.ACTION_BUTTON_RELEASE: {
-                int b = xButton(e.getActionButton());
-                if (b > 0) {
-                    link.send("b " + b + (e.getActionMasked() == MotionEvent.ACTION_BUTTON_PRESS ? " 1" : " 0"));
-                }
-                break;
-            }
-            case MotionEvent.ACTION_SCROLL: {
-                clicks(e.getAxisValue(MotionEvent.AXIS_VSCROLL), 4, 5);
-                clicks(e.getAxisValue(MotionEvent.AXIS_HSCROLL), 7, 6);
-                break;
-            }
-            default:
-                break;
-        }
-    }
-
-    private void clicks(float amount, int positiveButton, int negativeButton) {
-        int n = Math.round(Math.abs(amount));
-        int b = amount > 0 ? positiveButton : negativeButton;
-        for (int i = 0; i < n; i++) {
-            link.send("b " + b + " 1");
-            link.send("b " + b + " 0");
-        }
-    }
-
-    private static int xButton(int android) {
-        switch (android) {
-            case MotionEvent.BUTTON_PRIMARY: return 1;
-            case MotionEvent.BUTTON_TERTIARY: return 2;
-            case MotionEvent.BUTTON_SECONDARY: return 3;
-            case MotionEvent.BUTTON_BACK: return 8;
-            case MotionEvent.BUTTON_FORWARD: return 9;
-            default: return 0;
-        }
-    }
-
     private static boolean fromExternal(InputDevice d) {
         return d != null && !d.isVirtual() && (Build.VERSION.SDK_INT < 29 || d.isExternal());
     }
@@ -173,13 +112,7 @@ public final class InputRouterService extends AccessibilityService {
     private void setForwarding(boolean on) {
         if (on == forwarding) return;
         forwarding = on;
-        restX = restY = 0;
-        if (Build.VERSION.SDK_INT >= 34) {
-            AccessibilityServiceInfo info = getServiceInfo();
-            info.setMotionEventSources(on ? InputDevice.SOURCE_MOUSE : 0);
-            setServiceInfo(info);
-        }
-        Log.i(Screens.TAG, "keyboard/mouse forwarding to Linux " + (on ? "ON" : "off"));
+        Log.i(Screens.TAG, "keyboard forwarding to Linux " + (on ? "ON" : "off"));
     }
 
     // Static nested classes only: Termux's d8 crashes on inner/anonymous classes and lambdas.

@@ -27,7 +27,7 @@ if [[ "${1:-}" == push ]]; then
   cp ../debian/dockstation-linux.sh "$stage/dockstation/debian-dockstation-linux.sh"
   (cd .. && COPYFILE_DISABLE=1 tar --no-xattrs --exclude build -cf - app) | (cd "$stage/dockstation" && tar -xf -)
   (cd "$stage" && COPYFILE_DISABLE=1 tar --no-xattrs -cf - dockstation) \
-    | r 'rm -rf ~/dockstation/app && tar -xf - -C ~ && chmod +x ~/dockstation/*.sh ~/dockstation/app/build.sh && ls ~/dockstation'
+    | r 'rm -rf ~/dockstation/app && tar -xmf - -C ~ && chmod +x ~/dockstation/*.sh ~/dockstation/app/build.sh && ls ~/dockstation'
 else
   exec ssh "${SSH_OPTS[@]}" "$HOST" "$@"
 fi

@@ -3,8 +3,8 @@
      (open an activity on a chosen display), on request of dockstationd in Termux. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.dockstation"
-    android:versionCode="4"
-    android:versionName="0.4">
+    android:versionCode="5"
+    android:versionName="0.5">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Only for the local connection to dockstation-input (127.0.0.1). -->
@@ -55,11 +55,11 @@
             </intent-filter>
         </receiver>
 
-        <!-- Sends the external keyboard and mouse to Linux while the phone has focus. -->
+        <!-- Sends the external keyboard to Linux while the phone has focus. -->
         <service
             android:name=".InputRouterService"
             android:exported="true"
-            android:label="Dockstation: keyboard and mouse for the monitor"
+            android:label="Dockstation: keyboard for the monitor"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

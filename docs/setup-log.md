@@ -272,3 +272,13 @@ Side findings while chasing it:
 `wifidisplayhalservice`) run, so Miracast receivers appear as a separate display (`type WIFI`).
 dockstationd treats them like the USB-C monitor; the app's display lookup (presentation displays)
 already includes them. Untested without a receiver.
+
+## 16. Keyboard only — no mouse forwarding (two cursors)
+
+With the mouse intercepted too (`setMotionEventSources(SOURCE_MOUSE)`), the monitor showed two
+cursors: Android still draws its own arrow for an intercepted mouse (the pointer is moved before
+accessibility filtering), and Linux drew its cursor from the forwarded motion. Forwarding worked
+(status `sent=1962`), but the mouse does not need it: with the phone focused, Android's pointer
+display stays the monitor (`PointerChoreographer: Pointer Display ID: 4`, `FocusedDisplayId: 0`),
+so the mouse reaches Termux:X11 directly, which hides Android's arrow. App 0.5 forwards only the
+keyboard. Clicking on the monitor makes it the focused display again, as with two screens.

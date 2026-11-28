@@ -6,7 +6,7 @@ needed. Inspired by Samsung DeX.
 
 - **Linux on the monitor**: Debian 13 + XFCE + Brave, running inside Termux (no root, no VM).
 - **Phone stays usable**: touch and the on-screen keyboard keep working on the phone, while the
-  external keyboard and mouse keep controlling the Linux desktop.
+  external keyboard and mouse keep working on the Linux desktop.
 - **Android one click away**: switch the monitor to Android's own desktop and back.
 - **Plug and play**: plugging in the monitor starts everything; works after a reboot without a
   computer.
@@ -20,8 +20,8 @@ and the file manager — overlapping, resizable windows.*
 | You want to… | Do this |
 |---|---|
 | Use the desktop | Plug the phone into the monitor. The Linux desktop starts and appears full screen (a few seconds). |
-| Use the phone at the same time | Just use it. Touch and the on-screen keyboard work on the phone; the external keyboard and mouse keep controlling Linux on the monitor. |
-| Use the keyboard/mouse for the phone instead | Swipe down on the phone → switch off the **Monitor input** quick-settings tile. Switch it on again to return to normal. |
+| Use the phone at the same time | Just use it. Touch and the on-screen keyboard work on the phone; the external keyboard keeps typing into Linux and the mouse stays on the monitor. Clicking on the monitor makes it the active screen again. |
+| Use the external keyboard for the phone instead | Swipe down on the phone → switch off the **Monitor input** quick-settings tile. Switch it on again to return to normal. |
 | Switch the monitor to Android | Click the **Android** (phone) button at the end of the dock, or press **Ctrl+Alt+A**. Linux keeps running. Android apps open full screen there. |
 | Switch back to Linux | On Android's monitor desktop, open the app drawer (round button) → **Linux Desktop**. |
 | Stop using the monitor | Unplug. Linux keeps running (apps stay open); the phone returns to its home screen. |
@@ -46,7 +46,7 @@ No. The heavy lifting is done by existing open-source apps, and Dockstation ties
 | [Termux](https://termux.dev) | Linux environment on Android; runs the background helper `dockstationd` |
 | [Termux:X11](https://github.com/termux/termux-x11) | Shows the Linux desktop (X11) on the screen |
 | Debian 13 via `proot-distro` | The Linux distribution (XFCE, Brave, …) inside Termux |
-| **Dockstation app** (this repo, `app/`) | Opens Linux or Android on the monitor, starts everything at boot, keeps keyboard/mouse on the monitor |
+| **Dockstation app** (this repo, `app/`) | Opens Linux or Android on the monitor, starts everything at boot, keeps the keyboard on the monitor |
 
 ### Does it need developer mode?
 
@@ -98,12 +98,13 @@ Miracast**: it only mirrors the phone screen and cannot be a separate desktop.
                                           ├─ opens Termux at boot (starts dockstationd)
                                           └─ InputRouterService: while the phone has focus and
                                              Linux is on the monitor, sends the external keyboard
-                                             and mouse to dockstation-input
+                                             to dockstation-input (the mouse stays on the monitor
+                                             by itself)
 ```
 
 - **Not a VM.** Debian runs under `proot` on Android's own kernel, near native speed. No root.
 - **Why an app:** Android lets only an app, not Termux's shell, open a screen on a chosen display or
-  take the external keyboard and mouse. The app is tiny (plain Java, built on the phone itself with
+  take the external keyboard. The app is tiny (plain Java, built on the phone itself with
   `app/build.sh`).
 - **Why Termux opens at boot:** the Play Store build of Termux cannot be told by other apps to run a
   command, so the app opens Termux once; its `~/.bashrc` starts `dockstationd`.
@@ -120,7 +121,7 @@ Miracast**: it only mirrors the phone screen and cannot be a separate desktop.
 | Child process restrictions off (phantom process killer) | Android killed Termux's processes beyond 32. |
 | Suspend execution for cached apps **off** (app freezer) | ZTE's freezer froze Termux — desktop, sshd and all — despite its foreground service. |
 | Battery "Unrestricted" for Termux, Termux:X11, Dockstation | Background work. |
-| Accessibility: Termux:X11 KeyInterceptor, Dockstation input | System shortcuts go to Linux; keyboard/mouse forwarding. |
+| Accessibility: Termux:X11 KeyInterceptor, Dockstation input | System shortcuts go to Linux; keyboard forwarding while you use the phone. |
 
 ## Status
 
@@ -129,7 +130,7 @@ Miracast**: it only mirrors the phone screen and cannot be a separate desktop.
 | Debian 13 + XFCE desktop (isolated container), audio, Brave | done |
 | Auto start when the monitor is plugged in; start after boot | done (reboot test pending) |
 | Switch Linux ⇄ Android (dock button, Ctrl+Alt+A, Linux Desktop icon) | done |
-| Phone usable while docked; keyboard/mouse stay on Linux | done (needs test with a physical keyboard/mouse) |
+| Phone usable while docked; keyboard/mouse stay on Linux | done |
 | Android interference: edge bars, keyboard toolbar, system shortcuts, caption bar | done |
 | Wireless display (Miracast) detection | done (untested) |
 | GPU acceleration via VirGL, opt-in per app | done; helps 3D, not video |

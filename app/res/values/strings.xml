@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="input_router_description">While the Linux desktop is on a connected monitor and you are using the phone, sends the external keyboard and mouse to the Linux desktop instead of the phone. The phone\'s touch screen and on-screen keyboard keep working normally. Events go only to the Dockstation receiver on this phone (127.0.0.1). Switch it off with the \"Monitor input\" quick-settings tile.</string>
+    <string name="input_router_description">While the Linux desktop is on a connected monitor and you are using the phone, sends the external keyboard to the Linux desktop instead of the phone (the mouse already stays on the monitor). The phone\'s touch screen and on-screen keyboard keep working normally. Events go only to the Dockstation receiver on this phone (127.0.0.1). Switch it off with the \"Monitor input\" quick-settings tile.</string>
 </resources>

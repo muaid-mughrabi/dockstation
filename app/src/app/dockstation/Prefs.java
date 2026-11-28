@@ -8,7 +8,6 @@ final class Prefs {
     private static final String FILE = "dockstation";
     private static final String MONITOR_INPUT = "monitor_input";
     private static final String TOKEN = "input_token";
-    private static final String POINTER_SPEED = "pointer_speed";
 
     private Prefs() {}
 
@@ -16,7 +15,7 @@ final class Prefs {
         return c.getSharedPreferences(FILE, Context.MODE_PRIVATE);
     }
 
-    /** Send the external keyboard/mouse to Linux while the phone has focus (default: on). */
+    /** Send the external keyboard to Linux while the phone has focus (default: on). */
     static boolean monitorInput(Context c) {
         return p(c).getBoolean(MONITOR_INPUT, true);
     }
@@ -34,12 +33,4 @@ final class Prefs {
         p(c).edit().putString(TOKEN, token).apply();
     }
 
-    /** Multiplier for forwarded mouse motion (Android reports raw device counts). */
-    static float pointerSpeed(Context c) {
-        return p(c).getFloat(POINTER_SPEED, 1.0f);
-    }
-
-    static void setPointerSpeed(Context c, float speed) {
-        p(c).edit().putFloat(POINTER_SPEED, speed).apply();
-    }
 }
