@@ -84,6 +84,27 @@ if [[ ! -f $XFCONF/xfwm4.xml ]]; then
 </channel>
 XML
 fi
+# One cursor theme everywhere. Without it GTK apps (panel) use Adwaita while the desktop
+# background uses the old X11 cursor, so the pointer changes shape between them.
+apt-get install -y --no-install-recommends x11-xserver-utils
+mkdir -p "$HOME_DIR/.icons/default" "$HOME_DIR/.config/autostart"
+printf '[Icon Theme]\nInherits=Adwaita\n' > "$HOME_DIR/.icons/default/index.theme"
+[[ -f $XFCONF/xsettings.xml ]] || cat > "$XFCONF/xsettings.xml" <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xsettings" version="1.0">
+  <property name="Gtk" type="empty">
+    <property name="CursorThemeName" type="string" value="Adwaita"/>
+    <property name="CursorThemeSize" type="int" value="24"/>
+  </property>
+</channel>
+XML
+cat > "$HOME_DIR/.config/autostart/root-cursor.desktop" <<'INI'
+[Desktop Entry]
+Type=Application
+Name=Root window cursor
+Exec=xsetroot -cursor_name left_ptr
+NoDisplay=true
+INI
 sudo -u "$LINUX_USER" xdg-user-dirs-update 2>/dev/null || true
 chown -R "$LINUX_USER:$LINUX_USER" "$HOME_DIR"
 
