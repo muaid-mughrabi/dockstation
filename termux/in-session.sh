@@ -13,4 +13,6 @@ bus=$(tr '\0' '\n' < "/proc/$pid/environ" | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=
 proot-distro login --isolated --shared-tmp --user "$LINUX_USER" \
   -e DISPLAY=:0 -e DBUS_SESSION_BUS_ADDRESS="$bus" -e PULSE_SERVER=tcp:127.0.0.1 \
   -e NO_AT_BRIDGE=1 -e LIBGL_DRI3_DISABLE=1 \
-  debian -- bash -lc "$*" 2> >(grep -v '^proot warning' >&2)
+  debian -- bash -lc "$*"
+# Not "2> >(grep -v 'proot warning')": proot waits for that filter and the filter waits for
+# proot, so the command never returns.

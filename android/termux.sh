@@ -16,6 +16,7 @@ if [[ "${1:-}" == push ]]; then
   ssh "${SSH_OPTS[@]}" "$HOST" 'mkdir -p ~/pocket-desktop'
   scp -q -i "$KEY" -P 8022 ../termux/*.sh "$HOST":pocket-desktop/
   scp -q -i "$KEY" -P 8022 ../debian/provision.sh "$HOST":pocket-desktop/debian-provision.sh
+  scp -q -i "$KEY" -P 8022 ../debian/tools/*.py "$HOST":pocket-desktop/
   ssh "${SSH_OPTS[@]}" "$HOST" 'chmod +x ~/pocket-desktop/*.sh && ls ~/pocket-desktop'
 else
   exec ssh "${SSH_OPTS[@]}" "$HOST" "$@"
