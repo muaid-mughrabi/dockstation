@@ -12,7 +12,11 @@ s() { adb -s "$SERIAL" shell "$@"; }
 # namespace key  desired  baseline(value found on 2026-11-28 before any change; null = unset)
 SETTINGS=(
   "global force_desktop_mode_on_external_displays 1 1"      # monitor is its own desktop, not a mirror
-  "global enable_freeform_support                1 1"      # windows on the external display
+  # Floating (freeform) windows OFF: with them on, Android puts an invisible caption bar over the
+  # top of the monitor even on fullscreen apps; one click there (e.g. while the mouse is not
+  # captured) turns the Linux view into a small centred floating window, and X shrinks with it.
+  # Trade-off: Android apps on the monitor open fullscreen. Linux has its own windows anyway.
+  "global enable_freeform_support                0 1"
   "global stay_on_while_plugged_in              15 0"      # don't sleep while charging (phone sleeping = monitor goes black)
   "global settings_enable_monitor_phantom_procs false null" # = Developer options > "Disable child process restrictions"
   # Termux:X11's KeyInterceptor: while Linux is in front, Alt+Tab, Super, Ctrl+Space etc. go to

@@ -45,7 +45,7 @@ Linux desktop running inside Termux, with Android one key press away.
 | Debian 13 + XFCE desktop (isolated container), audio, Brave | done |
 | Auto start when the monitor is plugged in; start after boot | done (unplug/reboot test pending) |
 | Switch Linux ⇄ Android (dock button, Ctrl+Alt+A, Linux Desktop icon) | done |
-| Android interference: edge bars (mouse capture), keyboard toolbar hidden, system shortcuts go to Linux (KeyInterceptor) | done |
+| Android interference: edge bars (mouse capture), keyboard toolbar hidden, system shortcuts go to Linux (KeyInterceptor), floating windows off (no caption bar shrinking the Linux view) | done |
 | Phantom process killer disabled (Android kills Termux children otherwise) | done |
 | GPU acceleration via VirGL, opt-in per app | done; helps 3D, not video |
 | Scaling/theme, keyboard layout, phone storage in Linux, more apps | planned |

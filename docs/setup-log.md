@@ -212,3 +212,17 @@ Linux full screen (2560x1440). Not yet tested: unplug/replug, reboot.
   which moves focus back. Termux:X11 re-takes the mouse (pointer capture) on the first click on
   the monitor. Tile added with `adb shell cmd statusbar add-tile app.dockstation/.DesktopTileService`
   (or by hand: edit the quick-settings panel).
+
+## 12. Floating windows off (the real cause of the shrinking Linux view)
+
+After the re-plug fix the Linux view shrank again to a 548x974 window centred on the monitor
+(`mWindowingMode=freeform`, bounds `1006,195 - 1554,1169`) — Android's default size for a new
+floating window. With floating ("freeform") windows enabled, Android's desktop windowing puts
+an invisible caption bar (`Embedded{Caption of Task}`, frame `[0,0][2560,56]`) over the top of
+every task on the monitor, even fullscreen ones, with controls to switch it to a floating
+window. A click there while the mouse is not captured is enough.
+
+`enable_freeform_support=0` (in `android/settings.sh`): the caption bar disappears, the Linux
+view can only be fullscreen, switching Linux ⇄ Android still works. This was also the black
+strip at the top of every `adb screencap` so far — screenshots now show the top panel.
+Trade-off: Android apps on the monitor open fullscreen, one at a time.
