@@ -226,3 +226,49 @@ window. A click there while the mouse is not captured is enough.
 view can only be fullscreen, switching Linux ⇄ Android still works. This was also the black
 strip at the top of every `adb screencap` so far — screenshots now show the top panel.
 Trade-off: Android apps on the monitor open fullscreen, one at a time.
+
+## 13. Phone usable while docked; keyboard/mouse stay on Linux
+
+Android 15 (no root) gives keyboard and mouse to the display with focus; touching the phone moves
+focus there. Pulling focus back to the monitor (tried first) closes the phone's on-screen
+keyboard, so the phone becomes unusable — replaced by forwarding:
+
+- `app/…/InputRouterService` (accessibility service): when the phone has focus while Termux:X11
+  is in front on the monitor, it filters key events from external keyboards (`onKeyEvent`) and,
+  on Android 14+, takes mouse events (`setMotionEventSources(SOURCE_MOUSE)`), and sends them over
+  127.0.0.1:47811 to `dockstation-input`. Otherwise it does nothing and input takes Android's
+  normal path (Termux:X11 with pointer capture).
+- `dockstation-input` (Debian, python3-xlib): injects with XTest — keys as X keycode =
+  evdev scancode + 8, relative motion, buttons, wheel. First line must be `auth <token>`.
+- The token is created by `desktop.sh` (`~/.dockstation/input.token`) and handed to the app by
+  dockstationd in its (explicit) broadcasts.
+- Quick-settings tile **Monitor input** switches it off/on.
+- Status: `adb shell am broadcast … --es cmd status` (this phone suppresses app logs) — verified
+  `forwarding=true` with the phone focused and Linux in front, `false` otherwise. Not yet verified
+  with a physical keyboard/mouse (adb input counts as a virtual device, which is ignored).
+
+## 14. Termux kept freezing (the cause of the SSH timeouts and some "frozen" desktops)
+
+SSH stopped answering every minute or two: the listen queue filled and nothing was accepted.
+`/sys/fs/cgroup/uid_10021/pid_28650/cgroup.events` showed `frozen 1`: ZTE's freezer
+(`ro.vendor.feature.zte_feature_cgroup_freezer_v2`) froze Termux's whole process group — sshd,
+dockstationd, the X server, XFCE — although Termux runs a foreground service
+(`curProcState=4`, `isFrozen=true`). Battery "Unrestricted" was not enough. Turning off Android's
+app freezer (`cached_apps_freezer=disabled`, Developer options › "Suspend execution for cached
+apps") takes effect immediately (`use_freezer=false`); Termux stayed unfrozen.
+
+Side findings while chasing it:
+- OpenSSH 10's `PerSourcePenalties` can lock out an address that drops connections early;
+  dockstationd adds `PerSourcePenaltyExemptList` for local networks (precaution).
+- On this Termux build the sshd process name varies (`sshd`, `linker64`); dockstationd checks
+  sshd's PID file instead (apps cannot read `/proc/net/tcp` on Android 10+).
+- `android/termux.sh push` now sends everything in one SSH stream over a shared connection.
+- Termux's d8 crashes on inner (non-static) classes too; `app/build.sh` now refuses them with a
+  clear message.
+
+## 15. Wireless displays
+
+`dumpsys display` shows a `WifiDisplayAdapter` and the Miracast services (`wfdvndservice`,
+`wifidisplayhalservice`) run, so Miracast receivers appear as a separate display (`type WIFI`).
+dockstationd treats them like the USB-C monitor; the app's display lookup (presentation displays)
+already includes them. Untested without a receiver.

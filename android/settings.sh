@@ -19,12 +19,18 @@ SETTINGS=(
   "global enable_freeform_support                0 1"
   "global stay_on_while_plugged_in              15 0"      # don't sleep while charging (phone sleeping = monitor goes black)
   "global settings_enable_monitor_phantom_procs false null" # = Developer options > "Disable child process restrictions"
+  # = Developer options > "Suspend execution for cached apps" off. ZTE's freezer used it to freeze
+  # Termux (foreground service and all): X, XFCE, sshd and dockstationd stopped mid-use.
+  "global cached_apps_freezer disabled device_default"
   # Termux:X11's KeyInterceptor: while Linux is in front, Alt+Tab, Super, Ctrl+Space etc. go to
-  # Linux instead of Android. (Overwrites the list of enabled accessibility services; there
+  # Linux instead of Android. Dockstation's InputRouterService: external keyboard and mouse go to
+  # Linux while the phone has focus. (Overwrites the list of enabled accessibility services; there
   # were none before this project.)
-  "secure enabled_accessibility_services com.termux.x11/com.termux.x11.utils.KeyInterceptor null"
+  "secure enabled_accessibility_services com.termux.x11/com.termux.x11.utils.KeyInterceptor:app.dockstation/app.dockstation.InputRouterService null"
   "secure accessibility_enabled 1 0"
 )
+# Battery: "Unrestricted" + allowed to run in the background (not enough on its own on ZTE).
+APPS=(com.termux com.termux.x11 app.dockstation)
 # Android 12+ kills an app's child processes beyond 32 ("phantom process killer"): with XFCE,
 # Brave and helpers running, Termux loses the X server, desktop and sshd ("signal 9").
 PHANTOM_MAX=2147483647
@@ -37,11 +43,22 @@ case "${1:-status}" in
       printf '%-50s now=%-6s desired=%-6s baseline=%s\n' "$ns/$key" "$(s settings get "$ns" "$key")" "$want" "$base"; done
     printf '%-50s now=%-6s desired=%s\n' "device_config activity_manager/max_phantom_processes" \
       "$(s device_config get activity_manager max_phantom_processes)" "$PHANTOM_MAX"
-    printf '%-50s now=%s\n' "device_config sync (persistent = not reset by Google)" "$(s device_config get_sync_disabled_for_tests)" ;;
+    printf '%-50s now=%s\n' "device_config sync (persistent = not reset by Google)" "$(s device_config get_sync_disabled_for_tests)"
+    printf '%-50s %s\n' "battery unrestricted" "$(s dumpsys deviceidle whitelist | grep -oE "$(IFS='|'; echo "${APPS[*]}")" | tr '\n' ' ')" ;;
   apply|revert)
     for row in "${SETTINGS[@]}"; do read -r ns key want base <<<"$row"
       val=$([[ $1 == apply ]] && echo "$want" || echo "$base")
       put "$ns" "$key" "$val"; echo "$ns/$key = $val"; done
+    for a in "${APPS[@]}"; do
+      if [[ $1 == apply ]]; then
+        s dumpsys deviceidle whitelist +"$a" > /dev/null
+        s cmd appops set "$a" RUN_ANY_IN_BACKGROUND allow; s cmd appops set "$a" RUN_IN_BACKGROUND allow
+      else
+        s dumpsys deviceidle whitelist -"$a" > /dev/null
+        s cmd appops set "$a" RUN_ANY_IN_BACKGROUND default; s cmd appops set "$a" RUN_IN_BACKGROUND default
+      fi
+    done
+    echo "battery: ${APPS[*]} $([[ $1 == apply ]] && echo unrestricted || echo optimised)"
     if [[ $1 == apply ]]; then
       s device_config set_sync_disabled_for_tests persistent
       s device_config put activity_manager max_phantom_processes "$PHANTOM_MAX"

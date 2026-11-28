@@ -4,6 +4,7 @@
 #
 # Installs:
 #   /usr/local/bin/dockstation               "dockstation android" / "dockstation linux"
+#   /usr/local/bin/dockstation-input         keyboard/mouse receiver (started by desktop.sh)
 #   "Android" menu entry + dock button       (added at login by dockstation-session-setup)
 #   Ctrl+Alt+A                               switch the monitor to Android
 set -euo pipefail
@@ -21,6 +22,58 @@ FIFO=/tmp/dockstation.cmd                      # shared with Termux ($PREFIX/tmp
 timeout 2 sh -c 'echo "$1" > "$2"' sh "$1" "$FIFO"
 SH
 chmod 755 /usr/local/bin/dockstation
+
+# Input receiver: while the phone has Android's focus, the Dockstation app forwards the external
+# keyboard and mouse here and they are injected into X (XTest). Local only, token-protected.
+export DEBIAN_FRONTEND=noninteractive
+apt-get install -y --no-install-recommends python3 python3-xlib >/dev/null
+cat > /usr/local/bin/dockstation-input <<'PY'
+#!/usr/bin/env python3
+"""Inject keyboard/mouse events from the Dockstation app into the X display.
+
+Listens on 127.0.0.1:47811. First line: "auth <token>" (DOCKSTATION_TOKEN). Then one event per line:
+  m <dx> <dy>          relative pointer motion
+  b <button> <1|0>     X button press/release (1 left, 2 middle, 3 right, 4/5 wheel, 6/7 h-wheel, 8/9)
+  k <keycode> <1|0>    X keycode press/release (Linux evdev scancode + 8)
+"""
+import hmac, os, socketserver, sys, threading
+from Xlib import X, display
+from Xlib.ext import xtest
+
+TOKEN = os.environ["DOCKSTATION_TOKEN"]
+PORT = int(os.environ.get("DOCKSTATION_INPUT_PORT", "47811"))
+dpy = display.Display()
+lock = threading.Lock()
+
+
+class Handler(socketserver.StreamRequestHandler):
+    def handle(self):
+        first = self.rfile.readline().decode(errors="replace").strip()
+        if not hmac.compare_digest(first, "auth " + TOKEN):
+            return
+        for raw in self.rfile:
+            p = raw.decode(errors="replace").split()
+            try:
+                with lock:
+                    if p[0] == "m":
+                        xtest.fake_input(dpy, X.MotionNotify, detail=1, x=int(p[1]), y=int(p[2]))
+                    elif p[0] == "b":
+                        xtest.fake_input(dpy, X.ButtonPress if p[2] == "1" else X.ButtonRelease, int(p[1]))
+                    elif p[0] == "k":
+                        xtest.fake_input(dpy, X.KeyPress if p[2] == "1" else X.KeyRelease, int(p[1]))
+                    dpy.flush()
+            except (IndexError, ValueError) as e:
+                print("bad event", raw, e, file=sys.stderr)
+
+
+class Server(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+Server(("127.0.0.1", PORT), Handler).serve_forever()
+PY
+chmod 755 /usr/local/bin/dockstation-input
 
 cat > /usr/share/applications/dockstation-android.desktop <<'INI'
 [Desktop Entry]

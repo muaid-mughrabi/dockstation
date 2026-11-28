@@ -23,13 +23,13 @@ POLL_SECONDS=3
 running() { [[ -f $PIDFILE ]] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
 log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
 
-external_display() {   # id of the connected external display, empty if none
-  cmd display get-displays 2>/dev/null | grep 'type EXTERNAL' | grep -oE 'displayId [0-9]+' \
+external_display() {   # id of the connected monitor (USB-C/HDMI, or wireless/Miracast), empty if none
+  cmd display get-displays 2>/dev/null | grep -E 'type (EXTERNAL|WIFI)' | grep -oE 'displayId [0-9]+' \
     | head -1 | cut -d' ' -f2
 }
-app() {   # cmd [display]
+app() {   # cmd [display] — also hands the app the input token (explicit broadcast to its receiver)
   am broadcast -n app.dockstation/.CommandReceiver -a app.dockstation.COMMAND \
-    --es cmd "$1" ${2:+--ei display "$2"} > /dev/null 2>&1
+    --es cmd "$1" ${2:+--ei display "$2"} --es token "$("$HERE/desktop.sh" token)" > /dev/null 2>&1
 }
 display_size() {   # "WxH" of display $1 as Android reports it
   cmd display get-displays 2>/dev/null | grep "displayId $1," | grep -oE 'real [0-9]+ x [0-9]+' \
@@ -46,13 +46,27 @@ show_linux() {   # display; retry until Linux really fills it (a re-plugged moni
     log "Linux is $got on a $want display; asking again"
   done
 }
+ensure_sshd_config() {
+  # OpenSSH 9.8+ "PerSourcePenalties" blocks an address for up to 10 minutes after connections
+  # that drop before login (timeouts, probes) — it locked out the maintenance computer.
+  local c="$PREFIX/etc/ssh/sshd_config"
+  grep -q '^PerSourcePenaltyExemptList' "$c" 2>/dev/null && return
+  printf '\n# dockstation: never penalise the local network or the phone itself\nPerSourcePenaltyExemptList 127.0.0.0/8,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16\n' >> "$c"
+  pkill -HUP -x sshd 2>/dev/null
+}
 ensure_sshd() {
-  pgrep -f "^$PREFIX/bin/sshd( |\$)" > /dev/null || sshd 2>> "$LOG"
+  # Use sshd's PID file: the process name varies on this Termux build (sshd, linker64, full
+  # path) and apps may not read /proc/net/tcp on Android 10+.
+  local pidfile="$PREFIX/var/run/sshd.pid"
+  [[ -f $pidfile ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null && return
+  log "starting sshd"
+  sshd -E "$STATE/sshd.log" 2>> "$LOG"
 }
 
 run() {
   echo $$ > "$PIDFILE"
   log "started (pid $$)"
+  ensure_sshd_config
   [[ -p $FIFO ]] || { rm -f "$FIFO"; mkfifo -m 600 "$FIFO"; }
   exec 3<> "$FIFO"          # read-write: opening never blocks, and writers never see "no reader"
   local shown="" line

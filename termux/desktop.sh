@@ -4,10 +4,13 @@
 #   desktop.sh start    X server + audio + XFCE session in Debian, then show it
 #   desktop.sh stop     end the XFCE session, audio and X server
 #   desktop.sh status
+#   desktop.sh token    print the input token (dockstationd hands it to the app)
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 STATE="$HOME/.dockstation"; mkdir -p "$STATE"
 SESSION_PID="$STATE/session.pid"
+INPUT_PID="$STATE/input.pid"
+TOKEN_FILE="$STATE/input.token"   # shared secret between the Dockstation app and dockstation-input
 LINUX_USER=$(cat "$STATE/linux-user" 2>/dev/null || echo user)
 
 # On the Play Store build of Termux, programs run via Android's linker, so the process name is
@@ -15,6 +18,11 @@ LINUX_USER=$(cat "$STATE/linux-user" 2>/dev/null || echo user)
 pulse_pids() { pgrep -f "^$PREFIX/bin/pulseaudio( |\$)"; }
 virgl_pids() { pgrep -f "^($PREFIX/bin/)?virgl_test_server_android( |\$)"; }
 session_running() { [[ -f $SESSION_PID ]] && kill -0 "$(cat "$SESSION_PID")" 2>/dev/null; }
+input_running() { [[ -f $INPUT_PID ]] && kill -0 "$(cat "$INPUT_PID")" 2>/dev/null; }
+token() {
+  [[ -s $TOKEN_FILE ]] || { head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32 > "$TOKEN_FILE"; chmod 600 "$TOKEN_FILE"; }
+  cat "$TOKEN_FILE"
+}
 
 case "${1:-status}" in
   start)
@@ -42,12 +50,21 @@ case "${1:-status}" in
       echo $! > "$SESSION_PID"
       echo "XFCE started (pid $!) as $LINUX_USER"
     fi
+    # Keyboard/mouse receiver: the app forwards external input here while the phone has focus.
+    if ! input_running; then
+      setsid proot-distro login --isolated --shared-tmp --user "$LINUX_USER" \
+        -e DISPLAY=:0 -e DOCKSTATION_TOKEN="$(token)" \
+        debian -- /usr/local/bin/dockstation-input > "$STATE/input.log" 2>&1 < /dev/null &
+      echo $! > "$INPUT_PID"
+    fi
     # Showing it on the monitor is done by dockstationd via the Dockstation app (Termux's own
     # "am start" cannot choose a display and would put Linux on the phone screen).
     ;;
   stop)
     if session_running; then kill -- -"$(cat "$SESSION_PID")" 2>/dev/null || kill "$(cat "$SESSION_PID")"; fi
     rm -f "$SESSION_PID"
+    if input_running; then kill -- -"$(cat "$INPUT_PID")" 2>/dev/null || kill "$(cat "$INPUT_PID")"; fi
+    rm -f "$INPUT_PID"
     pulse_pids | xargs -r kill 2>/dev/null || true
     virgl_pids | xargs -r kill 2>/dev/null || true
     "$HERE/x11.sh" stop
@@ -57,6 +74,8 @@ case "${1:-status}" in
     echo "X server: $("$HERE/x11.sh" status)"
     if session_running; then echo "XFCE:     running (pid $(cat "$SESSION_PID"))"; else echo "XFCE:     stopped"; fi
     pulse_pids > /dev/null && echo "Audio:    running" || echo "Audio:    stopped"
-    virgl_pids > /dev/null && echo "GPU:      VirGL server running" || echo "GPU:      VirGL server stopped" ;;
+    virgl_pids > /dev/null && echo "GPU:      VirGL server running" || echo "GPU:      VirGL server stopped"
+    input_running && echo "Input:    receiver running" || echo "Input:    receiver stopped" ;;
+  token) token ;;
   *) echo "usage: $0 start|stop|status" >&2; exit 2 ;;
 esac

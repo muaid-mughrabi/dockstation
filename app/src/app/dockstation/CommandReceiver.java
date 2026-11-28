@@ -8,12 +8,17 @@ import android.util.Log;
 /**
  * Commands from dockstationd (Termux), sent with
  *   am broadcast -n app.dockstation/.CommandReceiver -a app.dockstation.COMMAND \
- *      --es cmd linux|android|home [--ei display N]
+ *      --es cmd linux|android|home [--ei display N] [--es token T]
  * The display defaults to the connected external display.
  */
 public final class CommandReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
+        String token = intent.getStringExtra("token");
+        if (token != null && !token.equals(Prefs.token(c))) {
+            Prefs.setToken(c, token);   // shared secret for the keyboard/mouse receiver in Linux
+            InputRouterService.refresh();
+        }
         String cmd = intent.getStringExtra("cmd");
         int display = intent.getIntExtra("display", Screens.externalDisplay(c));
         Log.i(Screens.TAG, "command " + cmd + " display " + display);
@@ -26,6 +31,11 @@ public final class CommandReceiver extends BroadcastReceiver {
                 break;
             case "android":
                 if (display >= 0) Screens.showAndroid(c, display);
+                break;
+            case "status":
+                // Readable with: adb shell am broadcast -n app.dockstation/.CommandReceiver \
+                //   -a app.dockstation.COMMAND --es cmd status   (this phone hides app logs)
+                setResultData(InputRouterService.status(c));
                 break;
             case "home":
                 Screens.phoneHome(c);

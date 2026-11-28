@@ -35,6 +35,13 @@ aapt2 link -I "$LINK_JAR" --manifest "$HERE/AndroidManifest.xml" \
 
 javac -source 8 -target 8 -Xlint:-options -bootclasspath "$JAR" -d "$OUT/classes" \
   $(find "$HERE/src" "$OUT/gen" -name '*.java')
+# Termux's d8 crashes (NullPointerException) on inner, anonymous and lambda classes compiled by
+# javac 21; only top-level and static nested classes work. Fail early with a clear message.
+bad=$(cd "$OUT/classes" && for f in $(find . -name '*$*.class'); do
+  c=${f#./}; c=${c%.class}
+  if javap -p -cp . "${c//\//.}" | grep -q ' this\$0;'; then echo "$c"; fi
+done)
+[[ -z $bad ]] || { echo "Non-static nested classes (make them static): $bad" >&2; exit 1; }
 d8 --release --min-api 30 --lib "$JAR" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
 (cd "$OUT/dex" && zip -q -j "$OUT/unsigned.apk" classes.dex)
 zipalign -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
