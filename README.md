@@ -33,8 +33,9 @@ and the file manager — overlapping, resizable windows.*
 | Stop using the monitor | Unplug. Playing media pauses (like unplugging headphones); Linux keeps running with apps open; the phone returns to its home screen. |
 | After a phone reboot | Nothing: the Dockstation app opens Termux once at boot, which starts everything. |
 
-![Code editor and htop side by side](docs/screenshots/coding.jpg)
-*Real desktop software runs natively on the phone's ARM CPU: a code editor next to `htop`.*
+![VS Code on the phone's Linux desktop, editing this repository with its built-in terminal](docs/screenshots/coding.jpg)
+*Real desktop software runs natively on the phone's ARM CPU: VS Code editing this repository, with
+its built-in terminal showing the git history and the phone's 8 cores and memory.*
 
 ## What you need
 
