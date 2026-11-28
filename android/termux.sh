@@ -16,7 +16,10 @@ if [[ "${1:-}" == push ]]; then
   ssh "${SSH_OPTS[@]}" "$HOST" 'mkdir -p ~/dockstation'
   scp -q -i "$KEY" -P 8022 ../termux/*.sh "$HOST":dockstation/
   scp -q -i "$KEY" -P 8022 ../debian/provision.sh "$HOST":dockstation/debian-provision.sh
+  scp -q -i "$KEY" -P 8022 ../debian/dockstation-linux.sh "$HOST":dockstation/debian-dockstation-linux.sh
   scp -q -i "$KEY" -P 8022 ../debian/tools/*.py "$HOST":dockstation/
+  ssh "${SSH_OPTS[@]}" "$HOST" 'rm -rf ~/dockstation/app && mkdir -p ~/dockstation/app'
+  (cd .. && COPYFILE_DISABLE=1 tar --no-xattrs --exclude build -cf - app) | ssh "${SSH_OPTS[@]}" "$HOST" 'tar -xf - -C ~/dockstation' 
   ssh "${SSH_OPTS[@]}" "$HOST" 'chmod +x ~/dockstation/*.sh && ls ~/dockstation'
 else
   exec ssh "${SSH_OPTS[@]}" "$HOST" "$@"

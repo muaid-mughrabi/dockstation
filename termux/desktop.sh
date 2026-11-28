@@ -42,8 +42,9 @@ case "${1:-status}" in
       echo $! > "$SESSION_PID"
       echo "XFCE started (pid $!) as $LINUX_USER"
     fi
-    # Bring the Termux:X11 view to the front (on the monitor if Android puts it there).
-    am start -n com.termux.x11/.MainActivity > /dev/null 2>&1 || true ;;
+    # Showing it on the monitor is done by dockstationd via the Dockstation app (Termux's own
+    # "am start" cannot choose a display and would put Linux on the phone screen).
+    ;;
   stop)
     if session_running; then kill -- -"$(cat "$SESSION_PID")" 2>/dev/null || kill "$(cat "$SESSION_PID")"; fi
     rm -f "$SESSION_PID"

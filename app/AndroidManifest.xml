@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dockstation companion app: does the few things only a real Android app may do
+     (open an activity on a chosen display), on request of dockstationd in Termux. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="app.dockstation"
+    android:versionCode="1"
+    android:versionName="0.1">
+
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- "Display over other apps": lets the app open screens from the background
+         (when the monitor is plugged in), which Android otherwise blocks. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <queries>
+        <package android:name="com.termux" />
+        <package android:name="com.termux.x11" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.SECONDARY_HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="Dockstation">
+
+        <!-- Launcher icon: switch the screen it was tapped on to the Linux desktop. -->
+        <activity
+            android:name=".LinuxActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Linux Desktop"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Commands from dockstationd (Termux): linux / android / home. -->
+        <receiver
+            android:name=".CommandReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.dockstation.COMMAND" />
+            </intent-filter>
+        </receiver>
+
+        <!-- At boot, open Termux once so dockstationd (and sshd) start. -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

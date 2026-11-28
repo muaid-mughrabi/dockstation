@@ -1,0 +1,114 @@
+package app.dockstation;
+
+import android.app.ActivityOptions;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ResolveInfo;
+import android.graphics.Rect;
+import android.hardware.display.DisplayManager;
+import android.os.Bundle;
+import android.util.DisplayMetrics;
+import android.util.Log;
+import android.view.Display;
+
+import java.util.List;
+
+/** Opens things on a given display. Only an app may do this; Termux's shell may not. */
+final class Screens {
+    static final String TAG = "Dockstation";
+    static final ComponentName TERMUX_X11 =
+            new ComponentName("com.termux.x11", "com.termux.x11.MainActivity");
+    static final ComponentName TERMUX =
+            new ComponentName("com.termux", "com.termux.app.TermuxActivity");
+    private static final int WINDOWING_MODE_FULLSCREEN = 1;
+
+    private Screens() {}
+
+    /** First external (presentation, non-private) display, or -1 if none is connected. */
+    static int externalDisplay(Context c) {
+        DisplayManager dm = (DisplayManager) c.getSystemService(Context.DISPLAY_SERVICE);
+        for (Display d : dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)) {
+            if (d.getDisplayId() != Display.DEFAULT_DISPLAY
+                    && (d.getFlags() & Display.FLAG_PRIVATE) == 0) {
+                return d.getDisplayId();
+            }
+        }
+        return -1;
+    }
+
+    /** Show the Linux desktop (Termux:X11) full screen on the display. */
+    static void showLinux(Context c, int displayId) {
+        Intent i = new Intent(Intent.ACTION_MAIN).setComponent(TERMUX_X11)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        start(c, i, displayId, true);
+    }
+
+    /** Show Android's own desktop (the secondary-display launcher) on the display. */
+    static void showAndroid(Context c, int displayId) {
+        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_SECONDARY_HOME);
+        List<ResolveInfo> found = c.getPackageManager().queryIntentActivities(i, 0);
+        if (found.isEmpty()) {
+            Log.w(TAG, "no secondary home activity found");
+            return;
+        }
+        ResolveInfo r = found.get(0);
+        i.setComponent(new ComponentName(r.activityInfo.packageName, r.activityInfo.name))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        start(c, i, displayId, false);
+    }
+
+    /** Go to the phone's home screen. */
+    static void phoneHome(Context c) {
+        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        start(c, i, Display.DEFAULT_DISPLAY, false);
+    }
+
+    /** Open Termux on the phone; its shell start-up launches dockstationd if it isn't running. */
+    static void openTermux(Context c) {
+        Intent i = new Intent(Intent.ACTION_MAIN).setComponent(TERMUX)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        start(c, i, Display.DEFAULT_DISPLAY, false);
+    }
+
+    private static void start(Context c, Intent i, int displayId, boolean fullscreen) {
+        ActivityOptions o = ActivityOptions.makeBasic();
+        if (displayId >= 0) {
+            o.setLaunchDisplayId(displayId);
+        }
+        if (fullscreen && !setFullscreen(o) && displayId >= 0) {
+            // Fallback: a freeform window covering the whole display.
+            o.setLaunchBounds(fullBounds(c, displayId));
+        }
+        Bundle b = o.toBundle();
+        try {
+            c.startActivity(i, b);
+            Log.i(TAG, "started " + i.getComponent() + " on display " + displayId);
+        } catch (RuntimeException e) {
+            Log.e(TAG, "could not start " + i + " on display " + displayId, e);
+        }
+    }
+
+    /** ActivityOptions.setLaunchWindowingMode is hidden API; use it when Android allows. */
+    private static boolean setFullscreen(ActivityOptions o) {
+        try {
+            ActivityOptions.class.getMethod("setLaunchWindowingMode", int.class)
+                    .invoke(o, WINDOWING_MODE_FULLSCREEN);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Log.w(TAG, "fullscreen launch not allowed, using full-size bounds: " + e);
+            return false;
+        }
+    }
+
+    private static Rect fullBounds(Context c, int displayId) {
+        DisplayManager dm = (DisplayManager) c.getSystemService(Context.DISPLAY_SERVICE);
+        Display d = dm.getDisplay(displayId);
+        DisplayMetrics m = new DisplayMetrics();
+        if (d != null) {
+            d.getRealMetrics(m);
+        }
+        return new Rect(0, 0, m.widthPixels, m.heightPixels);
+    }
+}

@@ -24,6 +24,10 @@ proot-distro login --isolated \
   -e LOCALE="$LOCALE" \
   "$CONTAINER" -- bash -s < "$HERE/debian-provision.sh"
 
+# Switching between Linux and Android (dock button, Ctrl+Alt+A, "dockstation" command).
+proot-distro login --isolated -e LINUX_USER="$LINUX_USER" \
+  "$CONTAINER" -- bash -s < "$HERE/debian-dockstation-linux.sh"
+
 mkdir -p "$HOME/.dockstation"
 echo "$LINUX_USER" > "$HOME/.dockstation/linux-user"
 echo "Desktop installed for user '$LINUX_USER'. Start it with: ~/dockstation/desktop.sh start"

@@ -1,0 +1,37 @@
+package app.dockstation;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.util.Log;
+
+/**
+ * Commands from dockstationd (Termux), sent with
+ *   am broadcast -n app.dockstation/.CommandReceiver -a app.dockstation.COMMAND \
+ *      --es cmd linux|android|home [--ei display N]
+ * The display defaults to the connected external display.
+ */
+public final class CommandReceiver extends BroadcastReceiver {
+    @Override
+    public void onReceive(Context c, Intent intent) {
+        String cmd = intent.getStringExtra("cmd");
+        int display = intent.getIntExtra("display", Screens.externalDisplay(c));
+        Log.i(Screens.TAG, "command " + cmd + " display " + display);
+        if (cmd == null) {
+            return;
+        }
+        switch (cmd) {
+            case "linux":
+                if (display >= 0) Screens.showLinux(c, display);
+                break;
+            case "android":
+                if (display >= 0) Screens.showAndroid(c, display);
+                break;
+            case "home":
+                Screens.phoneHome(c);
+                break;
+            default:
+                Log.w(Screens.TAG, "unknown command " + cmd);
+        }
+    }
+}

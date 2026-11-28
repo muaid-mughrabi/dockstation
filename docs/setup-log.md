@@ -144,3 +144,57 @@ accelerated. GPU rasterization renders pages with no text, so it uses
 
 `glxinfo` fails with `BadMatch (X_GetImage)` under virpipe because it never maps its window;
 programs that show a window (glmark2, Brave) work.
+
+## 10. Automatic start and Linux ⇄ Android switching
+
+Findings that shaped the design:
+- `cmd display get-displays` works from Termux (no adb, no root) and reports the monitor as
+  `type EXTERNAL` — enough to detect plugging in.
+- Termux cannot open an app on a chosen display: `am start --display` fails with
+  `package=com.android.shell does not belong to uid=…`, and Termux's own `am` has no
+  `--display`. Only an app may do it (`ActivityOptions.setLaunchDisplayId`).
+- The Play Store Termux has no `RunCommandService`, so other apps cannot make it run scripts.
+  Opening Termux runs `~/.bashrc`, which is used to start `dockstationd`.
+
+Pieces:
+- `app/` — Dockstation app. `CommandReceiver` (`am broadcast … --es cmd linux|android|home`),
+  `LinuxActivity` ("Linux Desktop" icon), `BootReceiver` (opens Termux at boot, then home).
+  Full screen via the hidden `ActivityOptions.setLaunchWindowingMode` (allowed here; falls back
+  to full-size bounds).
+- `termux/dockstationd.sh` — polls for the monitor every 3 s, starts the desktop and asks the app
+  to show it; on unplug releases the wake lock and returns the phone home; keeps sshd running;
+  reads `android`/`linux` from the FIFO `$PREFIX/tmp/dockstation.cmd` (`/tmp/…` in Debian).
+- `debian/dockstation-linux.sh` — `dockstation android|linux`, an "Android" dock button and
+  Ctrl+Alt+A (added at login by `dockstation-session-setup`).
+
+Building the app on the phone (`app/build.sh`):
+- Termux's `aapt/android.jar` has resources only (no classes): the script downloads Google's
+  platform jars (SHA-1 checked): API 35 to compile Java, API 33 to link resources, because
+  Termux's aapt2 cannot parse newer resource tables ("illegal map type 'string'").
+- No lambdas (android.jar lacks `LambdaMetafactory` for javac) and no anonymous classes
+  (Termux's d8 crashes on them) — use named classes.
+- The signing key is `~/.dockstation/app-signing.jks` on the phone; keep it, updates must be
+  signed with it.
+
+One-time setup on the phone:
+```
+android/termux.sh push
+android/termux.sh 'cd ~/dockstation/app && ./build.sh'          # builds dockstation.apk
+scp …:dockstation/app/build/dockstation.apk . && adb install -r dockstation.apk
+adb shell appops set app.dockstation SYSTEM_ALERT_WINDOW allow  # open screens from background
+adb shell am start -n app.dockstation/.LinuxActivity            # leave "stopped" state once
+android/settings.sh apply                                       # incl. KeyInterceptor
+android/termux.sh 'cat ~/dockstation/bashrc-snippet.sh >> ~/.bashrc'
+android/termux.sh '~/dockstation/dockstationd.sh ensure'
+```
+(Without a computer: open the APK from Termux with `termux-open` to install, and allow
+"Display over other apps" for Dockstation in Android settings.)
+
+Interference fixes:
+- Termux:X11 `showIMEWhileExternalConnected:false` — Android's floating keyboard toolbar
+  (keyboard/emoji/language buttons) no longer appears over Linux.
+- Termux:X11 KeyInterceptor accessibility service — Alt+Tab, Super, Ctrl+Space go to Linux.
+- Mouse capture (step earlier) — Android's edge bars no longer pop up.
+
+Tested: Ctrl+Alt+A → Android desktop on the monitor; "Linux Desktop" icon on the monitor →
+Linux full screen (2560x1440). Not yet tested: unplug/replug, reboot.

@@ -15,6 +15,11 @@ SETTINGS=(
   "global enable_freeform_support                1 1"      # windows on the external display
   "global stay_on_while_plugged_in              15 0"      # don't sleep while charging (phone sleeping = monitor goes black)
   "global settings_enable_monitor_phantom_procs false null" # = Developer options > "Disable child process restrictions"
+  # Termux:X11's KeyInterceptor: while Linux is in front, Alt+Tab, Super, Ctrl+Space etc. go to
+  # Linux instead of Android. (Overwrites the list of enabled accessibility services; there
+  # were none before this project.)
+  "secure enabled_accessibility_services com.termux.x11/com.termux.x11.utils.KeyInterceptor null"
+  "secure accessibility_enabled 1 0"
 )
 # Android 12+ kills an app's child processes beyond 32 ("phantom process killer"): with XFCE,
 # Brave and helpers running, Termux loses the X server, desktop and sshd ("signal 9").
