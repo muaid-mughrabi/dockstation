@@ -24,6 +24,6 @@ proot-distro login --isolated \
   -e LOCALE="$LOCALE" \
   "$CONTAINER" -- bash -s < "$HERE/debian-provision.sh"
 
-mkdir -p "$HOME/.pocket-desktop"
-echo "$LINUX_USER" > "$HOME/.pocket-desktop/linux-user"
-echo "Desktop installed for user '$LINUX_USER'. Start it with: ~/pocket-desktop/desktop.sh start"
+mkdir -p "$HOME/.dockstation"
+echo "$LINUX_USER" > "$HOME/.dockstation/linux-user"
+echo "Desktop installed for user '$LINUX_USER'. Start it with: ~/dockstation/desktop.sh start"

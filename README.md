@@ -1,4 +1,4 @@
-# Pocket Desktop
+# Dockstation
 
 Turn a RedMagic 8 Pro (no root) into a pocket PC: plug it into a monitor over USB-C and get a
 real desktop with overlapping, resizable windows — similar to Samsung DeX, but built from a
@@ -59,4 +59,4 @@ Linux desktop running inside Termux.
 ## Undo
 
 - `android/settings.sh revert` restores the Android settings found before this project.
-- Uninstall Termux:X11; remove `~/pocket-desktop` and `~/.pocket-desktop` in Termux.
+- Uninstall Termux:X11; remove `~/dockstation` and `~/.dockstation` in Termux.

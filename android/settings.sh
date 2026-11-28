@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Show, apply or revert the Android settings the pocket desktop relies on.
+# Show, apply or revert the Android settings the Dockstation relies on.
 #
 #   android/settings.sh status   show current values
 #   android/settings.sh apply    set the values the desktop needs

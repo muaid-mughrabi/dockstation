@@ -32,7 +32,7 @@ Typed once into Termux on the phone (here via `adb shell input text`):
 ```
 pkg install openssh
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
-echo '<contents of ~/.ssh/pocket_desktop_ed25519.pub>' >> ~/.ssh/authorized_keys
+echo '<contents of ~/.ssh/dockstation_ed25519.pub>' >> ~/.ssh/authorized_keys
 chmod 600 ~/.ssh/authorized_keys
 sshd
 ```
@@ -44,7 +44,7 @@ After a phone reboot, `sshd` must be started again in Termux.
 ```
 android/termux.sh 'pkg install x11-repo && pkg install termux-x11-nightly'
 android/termux.sh push
-android/termux.sh '~/pocket-desktop/x11-prefs.sh && ~/pocket-desktop/x11.sh start'
+android/termux.sh '~/dockstation/x11-prefs.sh && ~/dockstation/x11.sh start'
 android/show-desktop.sh
 ```
 
@@ -62,8 +62,8 @@ Result: X screen 2560x1440 fullscreen on the monitor.
 
 ```
 android/termux.sh push
-android/termux.sh '~/pocket-desktop/install-desktop.sh muaid'   # ~15 min, ~1.5 GB
-android/termux.sh '~/pocket-desktop/desktop.sh start'
+android/termux.sh '~/dockstation/install-desktop.sh muaid'   # ~15 min, ~1.5 GB
+android/termux.sh '~/dockstation/desktop.sh start'
 android/show-desktop.sh
 ```
 

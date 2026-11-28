@@ -37,5 +37,5 @@ Use the non-`sharedUid` Termux:X11 APK, since the shared-UID variant needs match
 ## Drive Termux over SSH (2026-11-28)
 
 adb cannot run commands as the Termux user, so Termux runs `sshd` (port 8022) and the Mac
-connects with a dedicated key (`~/.ssh/pocket_desktop_ed25519`). Setup commands live as
+connects with a dedicated key (`~/.ssh/dockstation_ed25519`). Setup commands live as
 scripts in `termux/` and are copied over with `android/termux.sh push`.

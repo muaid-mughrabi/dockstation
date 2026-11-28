@@ -7,7 +7,7 @@
 # is not touched.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
-STATE="$HOME/.pocket-desktop"
+STATE="$HOME/.dockstation"
 LINUX_USER=$(cat "$STATE/linux-user" 2>/dev/null || echo user)
 VIDEO=${1:-aqz-KE-bpKQ}; SECONDS_EACH=${2:-30}; shift 2 2>/dev/null
 QUALITIES=("${@:-hd1080}")

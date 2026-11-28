@@ -4,7 +4,7 @@
 #
 #   in-session.sh 'xfconf-query -c xfwm4 -p /general/use_compositing'
 set -euo pipefail
-STATE="$HOME/.pocket-desktop"
+STATE="$HOME/.dockstation"
 LINUX_USER=$(cat "$STATE/linux-user" 2>/dev/null || echo user)
 
 pid=$(pgrep -x xfce4-session | head -1) || { echo "XFCE is not running" >&2; exit 1; }

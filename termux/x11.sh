@@ -5,7 +5,7 @@
 #   x11.sh stop    stop it and everything drawing on it
 #   x11.sh status
 set -u
-STATE="$HOME/.pocket-desktop"; mkdir -p "$STATE"
+STATE="$HOME/.dockstation"; mkdir -p "$STATE"
 PIDFILE="$STATE/x11.pid"
 SOCKET="$PREFIX/tmp/.X11-unix/X0"
 LOCK="$PREFIX/tmp/.X0-lock"

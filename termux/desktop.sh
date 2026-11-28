@@ -1,12 +1,12 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Start/stop the whole pocket desktop. Runs inside Termux.
+# Start/stop the whole Dockstation. Runs inside Termux.
 #
 #   desktop.sh start    X server + audio + XFCE session in Debian, then show it
 #   desktop.sh stop     end the XFCE session, audio and X server
 #   desktop.sh status
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
-STATE="$HOME/.pocket-desktop"; mkdir -p "$STATE"
+STATE="$HOME/.dockstation"; mkdir -p "$STATE"
 SESSION_PID="$STATE/session.pid"
 LINUX_USER=$(cat "$STATE/linux-user" 2>/dev/null || echo user)
 
