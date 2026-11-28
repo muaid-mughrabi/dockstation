@@ -11,8 +11,13 @@ SERVICE="_adb-tls-connect._tcp"
 
 if [[ -n ${DOCKSTATION_SERIAL:-} ]]; then echo "$DOCKSTATION_SERIAL"; exit 0; fi
 
+# TVs (e.g. one set up with install-tv.sh) are not the phone.
+not_tv() { while read -r s; do
+  [[ $(adb -s "$s" shell getprop ro.build.characteristics 2>/dev/null < /dev/null) == *tv* ]] || echo "$s"
+done; }
+
 # Already connected? Reuse it (prefer a single device; mDNS duplicates of it are skipped).
-devices=$(adb devices | awk 'NR>1 && $2=="device" && $1 !~ /_adb-tls-connect/ {print $1}')
+devices=$(adb devices | awk 'NR>1 && $2=="device" && $1 !~ /_adb-tls-connect/ {print $1}' | not_tv)
 count=$(printf '%s' "$devices" | grep -c . || true)
 if [[ $count == 1 ]]; then echo "$devices"; exit 0; fi
 if (( count > 1 )); then
@@ -20,7 +25,7 @@ if (( count > 1 )); then
 fi
 # adb may already have auto-connected over Wi-Fi under the phone's mDNS name (possibly listed
 # twice): use it. (SSH then goes through an adb tunnel, see lib.sh.)
-mdns=$(adb devices | awk 'NR>1 && $2=="device" && $1 ~ /_adb-tls-connect/ {print $1; exit}')
+mdns=$(adb devices | awk 'NR>1 && $2=="device" && $1 ~ /_adb-tls-connect/ {print $1}' | not_tv | head -1)
 if [[ -n $mdns ]]; then echo "$mdns"; exit 0; fi
 
 # Candidates: adb's own discovery (Linux, macOS, Windows) — its cache can hold stale ports, so
@@ -40,7 +45,9 @@ fi
 target=""
 for c in $candidates; do
   adb connect "$c" > /dev/null 2>&1 || true
-  if [[ $(adb -s "$c" get-state 2>/dev/null) == device ]]; then target=$c; break; fi
+  if [[ $(adb -s "$c" get-state 2>/dev/null) == device && -n $(echo "$c" | not_tv) ]]; then
+    target=$c; break
+  fi
   adb disconnect "$c" > /dev/null 2>&1 || true
 done
 

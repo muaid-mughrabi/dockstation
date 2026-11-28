@@ -24,7 +24,8 @@ SH
 chmod 755 /usr/local/bin/dockstation
 
 # Input receiver: while the phone has Android's focus, the Dockstation app forwards the external
-# keyboard and mouse here and they are injected into X (XTest). Local only, token-protected.
+# keyboard and mouse here and they are injected into X (XTest); so does the TV stream relay
+# (termux/stream.py) for the TV's keyboard and mouse. Local only, token-protected.
 export DEBIAN_FRONTEND=noninteractive
 apt-get install -y --no-install-recommends python3 python3-xlib >/dev/null
 # Sound: panel icon to pick the output (Android output / Phone speaker) and volume; full mixer.
@@ -37,6 +38,7 @@ cat > /usr/local/bin/dockstation-input <<'PY'
 
 Listens on 127.0.0.1:47811. First line: "auth <token>" (DOCKSTATION_TOKEN). Then one event per line:
   m <dx> <dy>          relative pointer motion
+  a <x> <y>            absolute pointer position (screen pixels)
   b <button> <1|0>     X button press/release (1 left, 2 middle, 3 right, 4/5 wheel, 6/7 h-wheel, 8/9)
   k <keycode> <1|0>    X keycode press/release (Linux evdev scancode + 8)
 """
@@ -61,6 +63,8 @@ class Handler(socketserver.StreamRequestHandler):
                 with lock:
                     if p[0] == "m":
                         xtest.fake_input(dpy, X.MotionNotify, detail=1, x=int(p[1]), y=int(p[2]))
+                    elif p[0] == "a":
+                        xtest.fake_input(dpy, X.MotionNotify, detail=0, x=int(p[1]), y=int(p[2]))
                     elif p[0] == "b":
                         xtest.fake_input(dpy, X.ButtonPress if p[2] == "1" else X.ButtonRelease, int(p[1]))
                     elif p[0] == "k":

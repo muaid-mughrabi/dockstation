@@ -1,9 +1,11 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Build the Dockstation companion app on the phone, in Termux. No Android Studio/Gradle.
+# Build a Dockstation app on the phone, in Termux. No Android Studio/Gradle.
 #   pkg install aapt2 d8 apksigner zipalign zip unzip openjdk-21 curl
-#   app/build.sh            -> app/build/dockstation.apk
+#   app/build.sh                         -> app/build/dockstation.apk (the phone app)
+#   app/build.sh ../tv dockstation-tv    -> tv/build/dockstation-tv.apk (the TV app)
 set -euo pipefail
-HERE=$(cd "$(dirname "$0")" && pwd)
+HERE=$(cd "${1:-$(dirname "$0")}" && pwd)
+NAME=${2:-dockstation}
 OUT="$HERE/build"
 SDK="$HOME/.dockstation/sdk"
 KEYSTORE="$HOME/.dockstation/app-signing.jks"   # keep it: updates must be signed with the same key
@@ -51,6 +53,6 @@ if [[ ! -f $KEYSTORE ]]; then
     -alias dockstation -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Dockstation" >/dev/null
 fi
 apksigner sign --ks "$KEYSTORE" --ks-pass pass:dockstation --key-pass pass:dockstation \
-  --out "$OUT/dockstation.apk" "$OUT/aligned.apk"
-apksigner verify "$OUT/dockstation.apk"
-echo "Built $OUT/dockstation.apk"
+  --out "$OUT/$NAME.apk" "$OUT/aligned.apk"
+apksigner verify "$OUT/$NAME.apk"
+echo "Built $OUT/$NAME.apk"

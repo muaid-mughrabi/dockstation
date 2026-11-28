@@ -79,16 +79,24 @@ The setup scripts in this repo drive these steps from a computer over adb (USB o
 agent or a person can install everything in one session — see [`AGENTS.md`](AGENTS.md). A
 phone-only installer is planned.
 
-## Wireless (casting) instead of USB-C
+## Wireless instead of USB-C
 
-Android supports **Miracast** wireless displays on many phones (including the one this was built
-on), which Android treats as a second
-screen like the USB-C monitor; Dockstation detects them too (`type WIFI`). Start it from Android's
-**Cast / Wireless display** settings with a Miracast receiver: most smart TVs, a Windows PC
-("Wireless Display" app), or a Miracast dongle. Expect some lag (video is compressed over Wi-Fi):
-fine for documents and browsing, not for fast typing or games. **Chromecast / Google Cast is not
-Miracast**: it only mirrors the phone screen and cannot be a separate desktop.
-*(Not yet tested with a receiver.)*
+**TV stream (Android TV / Google TV).** The Dockstation Screen app on the TV asks the phone for a
+desktop of the TV's size (1920×1080 by default). The phone creates a virtual screen of that size,
+shows Linux on it and streams it over the home Wi-Fi, hardware-encoded, with sound; keyboard and
+mouse plug into the TV. The phone stays fully usable. Set up from a computer with
+`android/install-tv.sh` (needs Wireless debugging on the phone and on the TV; the phone pairs with
+its own Wireless debugging once, which lets it create the virtual screen). Uses the
+[scrcpy](https://github.com/Genymobile/scrcpy) server (Apache-2.0), downloaded checksum-pinned.
+*(New: works with a Google TV; sound and lag still to be checked.)*
+
+**Miracast.** Android treats a Miracast wireless display as a second screen like the USB-C
+monitor, and Dockstation detects it too (`type WIFI`): start it from Android's **Cast / Wireless
+display** settings with a Miracast receiver (many smart TVs, a Windows PC's "Wireless Display" app,
+dongles). But the receiver picks the resolution: the TV tested here announces 640×480 as its
+preferred mode and the phone follows, so the desktop was blurry and oversized. Expect some lag too.
+**Chromecast / Google Cast is not Miracast**: it only mirrors the phone screen and cannot be a
+separate desktop.
 
 ## How it works
 
@@ -151,6 +159,8 @@ Miracast**: it only mirrors the phone screen and cannot be a separate desktop.
 | Path | Runs on | Purpose |
 |---|---|---|
 | `app/` | Phone | Dockstation app source (plain Java, `app/build.sh` builds it in Termux); APKs under Releases |
+| `tv/` | TV | Dockstation Screen: shows the TV stream, sends the TV's keyboard and mouse (built by `app/build.sh ../tv dockstation-tv`) |
+| `termux/stream.py` | Phone (Termux) | TV stream relay: starts the virtual screen (scrcpy server via the phone's own Wireless debugging), passes video, sound and input |
 | `termux/dockstationd.sh` | Phone (Termux) | Monitor detection, desktop start, sshd, switch requests |
 | `termux/desktop.sh` | Phone (Termux) | `start` / `stop` / `status` of X, audio, VirGL, input receiver and XFCE |
 | `termux/x11.sh`, `termux/x11-prefs.sh` | Phone (Termux) | X server; Termux:X11 preferences |
@@ -160,7 +170,7 @@ Miracast**: it only mirrors the phone screen and cannot be a separate desktop.
 | `debian/provision.sh` | Debian | Packages, XFCE, locale, user, proot fixes (D-Bus, OpenGL), `gpu` |
 | `debian/dockstation-linux.sh` | Debian | `dockstation` command, Android dock button, Ctrl+Alt+A, `dockstation-input` |
 | `debian/apps/brave.sh` | Debian | Brave with the flags proot needs |
-| `android/*.sh` | Computer | Setup over adb (USB or Wi-Fi): connect, Termux SSH bootstrap, Termux:X11 and app install, Android settings (apply/revert), SSH/push helpers |
+| `android/*.sh` | Computer | Setup over adb (USB or Wi-Fi): connect, Termux SSH bootstrap, Termux:X11 and app install, Android settings (apply/revert), TV stream setup (`install-tv.sh`), SSH/push helpers |
 | `AGENTS.md` | — | Installation instructions for AI coding agents (and humans) |
 | `docs/` | — | Device facts, decisions, setup log, benchmarks |
 

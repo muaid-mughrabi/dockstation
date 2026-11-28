@@ -16,13 +16,13 @@ if [[ "${1:-}" == push ]]; then
   stage=$(mktemp -d)
   trap 'rm -rf "$stage"' EXIT
   mkdir -p "$stage/dockstation"
-  cp ../termux/*.sh ../debian/tools/*.py "$stage/dockstation/"
+  cp ../termux/*.sh ../termux/*.py ../debian/tools/*.py "$stage/dockstation/"
   cp ../debian/provision.sh "$stage/dockstation/debian-provision.sh"
   cp ../debian/dockstation-linux.sh "$stage/dockstation/debian-dockstation-linux.sh"
   mkdir -p "$stage/dockstation/apps" && cp ../debian/apps/*.sh "$stage/dockstation/apps/"
-  (cd .. && COPYFILE_DISABLE=1 tar --exclude build -cf - app) | (cd "$stage/dockstation" && tar -xf -)
+  (cd .. && COPYFILE_DISABLE=1 tar --exclude build -cf - app tv) | (cd "$stage/dockstation" && tar -xf -)
   (cd "$stage" && COPYFILE_DISABLE=1 tar -cf - dockstation) \
-    | r 'rm -rf ~/dockstation/app && tar -xmf - -C ~ 2>/dev/null; chmod +x ~/dockstation/*.sh ~/dockstation/app/build.sh && ls ~/dockstation'
+    | r 'rm -rf ~/dockstation/app ~/dockstation/tv && tar -xmf - -C ~ 2>/dev/null; chmod +x ~/dockstation/*.sh ~/dockstation/*.py ~/dockstation/app/build.sh && ls ~/dockstation'
 else
   exec ssh "${DOCK_SSH_OPTS[@]}" "$DOCK_SSH_HOST" "$@"
 fi

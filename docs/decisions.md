@@ -39,3 +39,12 @@ Use the non-`sharedUid` Termux:X11 APK, since the shared-UID variant needs match
 adb cannot run commands as the Termux user, so Termux runs `sshd` (port 8022) and the Mac
 connects with a dedicated key (`~/.ssh/dockstation_ed25519`). Setup commands live as
 scripts in `termux/` and are copied over with `android/termux.sh push`.
+
+## TV: own stream instead of Miracast (2026-11-28)
+
+Miracast lets the receiver choose the resolution (the tested TV chose 640×480, max 720p) and its
+lag is high. Google Cast can only mirror. A VNC server would be sharp but encodes on the CPU
+(choppy video, battery). Moonlight/Sunshine cannot inject input without root (no uinput in proot).
+Chosen: a virtual display of the TV's size created by the scrcpy server as shell (via the phone's
+own Wireless debugging), hardware H.264, raw PCM audio, and a small TV app; input goes straight to
+Linux (XTest). Costs: Wireless debugging must be on; the TV needs our app (sideloaded with adb).

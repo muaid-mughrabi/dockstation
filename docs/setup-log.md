@@ -392,3 +392,39 @@ front on the monitor, takes the mouse and drives Linux's pointer through docksta
 (relative motion, buttons, wheel). Android's arrow stays on the phone, so the monitor shows one
 cursor. Both calls are hidden API on Android 15 → `hidden_api_policy=1` (in `settings.sh`); without
 it the app reports `mouse=unsupported` and leaves the mouse alone.
+
+## 21. Wireless to a TV: Miracast, then an own stream
+
+**Miracast works but is blurry.** The TV (Changhong, Google TV 14) has a Miracast receiver in its
+*Multi-Screen Share* app ("Mirror for Android"). The phone connected (accept the TV's "Invitation to
+connect" within ~20 s, or it times out), Android made it a second display (`type WIFI`) and
+dockstationd showed Linux on it, but at **640×480**. In the RTSP handshake (TV log) the TV offers
+`wfd_video_formats: 00 01 01 08 0001ffff 0f3fffff ... 0500 02D0`: its *native* mode byte `00` means
+CEA index 0 = 640×480, and the maximum is 1280×720. The phone's Qualcomm source (wfdconfig.xml
+allows up to 4K) chose 640×480. Not fixable without root on either side.
+
+**Own stream instead.** Test: `scrcpy --new-display=1920x1080/160 --start-app=com.termux.x11` from
+the computer made a 1920×1080 virtual display; Termux:X11 resized X to 1920×1080 and the phone
+encoded it (H.264, hardware). So: the TV app asks for its size, the phone does the same by itself:
+- Creating such a display needs Android's **shell** user (apps may not make public virtual
+  displays others can launch on). Termux gets it the way LADB/Shizuku do: `pkg install
+  android-tools`, then `adb pair 127.0.0.1:<port> <code>` with the phone's own *Pair device with
+  pairing code*, once. Termux's adb has no mDNS (`unknown host service 'mdns:check'`), so
+  `stream.py` finds the Wireless debugging port with its own small mDNS query (works from the
+  phone itself; stale ports are listed too, so every port is tried).
+- The scrcpy server (unmodified, version-pinned, SHA-256 checked) runs as shell with
+  `new_display=WxH/dpi`, `audio_codec=raw audio_dup=false` (the phone's sound goes to the TV
+  instead), `control=false`. Its display is named "scrcpy"; `stream.py` writes the new display's id
+  to `~/.dockstation/stream.display`, and dockstationd treats it like a monitor.
+- Input does not go through Android: the TV app sends evdev scancodes and pointer-capture mouse
+  deltas, the relay hands them to dockstation-input (XTest). So Android on the TV screen could not
+  be controlled; the dock's Android switch is ignored on the stream.
+- When the stream ends, the virtual display is destroyed with its content (Termux:X11's activity),
+  so Linux does not land on the phone screen: dockstationd does not send the phone home then.
+- Python pitfall found in a local test: `socket.close()` does not close the connection while a
+  `makefile()` reader exists; `shutdown(SHUT_RDWR)` first, or the TV never sees the end.
+- **First run (2026-11-28):** `install-tv.sh` paired nothing new (Termux was paired before),
+  downloaded the server, built and installed the TV app. The TV connected within seconds; display
+  16 at 1920×1080, Linux resized to it and appeared on the TV, sharp (the TV's own screenshot shows
+  the stream). Keyboard and mouse plugged into the TV worked. With the phone's screen off
+  (`mWakefulness=Dreaming`) the stream kept updating. Not yet checked: sound, lag.

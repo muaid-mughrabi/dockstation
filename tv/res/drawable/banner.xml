@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TV launcher banner (16:9): the Dockstation icon on the app's dark blue. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="160"
+    android:viewportHeight="90">
+    <path android:fillColor="#1F3A5F" android:pathData="M0,0h160v90h-160z" />
+    <group android:translateX="56" android:translateY="21" android:scaleX="1" android:scaleY="1">
+        <path android:fillColor="#E8F0F8" android:pathData="M9,11h30v19h-30z" />
+        <path android:fillColor="#7FB3E6" android:pathData="M22,30h4v5h-4z" />
+        <path android:fillColor="#7FB3E6" android:pathData="M16,35h16v2h-16z" />
+        <path android:fillColor="#F2A93B" android:pathData="M30,22h7a1.5,1.5 0,0 1,1.5 1.5v15a1.5,1.5 0,0 1,-1.5 1.5h-7a1.5,1.5 0,0 1,-1.5 -1.5v-15a1.5,1.5 0,0 1,1.5 -1.5z" />
+        <path android:fillColor="#1F3A5F" android:pathData="M31,24h5v13h-5z" />
+    </group>
+</vector>

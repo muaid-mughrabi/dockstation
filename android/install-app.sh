@@ -27,7 +27,8 @@ else
   read -r tag url digest < <(python3 -I - "$tmp/release.json" <<'PY'
 import json, sys
 rel = json.load(open(sys.argv[1]))
-a = next(a for a in rel["assets"] if a["name"].startswith("dockstation") and a["name"].endswith(".apk"))
+a = next(a for a in rel["assets"] if a["name"].startswith("dockstation") and a["name"].endswith(".apk")
+         and not a["name"].startswith("dockstation-tv"))
 print(rel["tag_name"], a["browser_download_url"], (a.get("digest") or "").removeprefix("sha256:"))
 PY
 )

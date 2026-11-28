@@ -3,7 +3,8 @@
 #
 #   - monitor plugged in   -> start the desktop and show it full screen on the monitor
 #   - monitor unplugged    -> release the wake lock and return the phone to its home screen
-#   - keeps sshd running (for maintenance from a computer)
+#   - TV stream (stream.py): its virtual screen counts as a monitor while a TV is connected
+#   - keeps sshd and the stream relay running
 #   - takes commands from the Linux desktop through a FIFO in the shared tmp dir:
 #       echo android > /tmp/dockstation.cmd     (inside Debian; see /usr/local/bin/dockstation)
 #
@@ -23,9 +24,14 @@ POLL_SECONDS=3
 running() { [[ -f $PIDFILE ]] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
 log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
 
-external_display() {   # id of the connected monitor (USB-C/HDMI, or wireless/Miracast), empty if none
-  cmd display get-displays 2>/dev/null | grep -E 'type (EXTERNAL|WIFI)' | grep -oE 'displayId [0-9]+' \
-    | head -1 | cut -d' ' -f2
+external_display() {   # id of the monitor (USB-C/HDMI, Miracast, or the TV stream), empty if none
+  local displays d; displays=$(cmd display get-displays 2>/dev/null)
+  d=$(grep -E 'type (EXTERNAL|WIFI)' <<< "$displays" | grep -oE 'displayId [0-9]+' | head -1 | cut -d' ' -f2)
+  if [[ -z $d && -f $STATE/stream.display ]]; then   # written by stream.py while a TV is connected
+    d=$(< "$STATE/stream.display")
+    grep -q "displayId $d," <<< "$displays" || d=""
+  fi
+  echo "$d"
 }
 app() {   # cmd [display] — also hands the app the input token (explicit broadcast to its receiver)
   am broadcast -n app.dockstation/.CommandReceiver -a app.dockstation.COMMAND \
@@ -62,6 +68,14 @@ ensure_sshd() {
   log "starting sshd"
   sshd -E "$STATE/sshd.log" 2>> "$LOG"
 }
+ensure_stream() {   # the TV stream relay (stream.py); serves only TVs that know the stream key
+  local pidfile="$STATE/stream.pid"
+  [[ -f $pidfile ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null && return
+  command -v adb > /dev/null || return   # not set up (pkg install android-tools)
+  log "starting the TV stream relay"
+  setsid nohup python3 "$HERE/stream.py" run >> "$STATE/stream.log" 2>&1 < /dev/null &
+  echo $! > "$pidfile"
+}
 
 run() {
   echo $$ > "$PIDFILE"
@@ -69,12 +83,15 @@ run() {
   ensure_sshd_config
   [[ -p $FIFO ]] || { rm -f "$FIFO"; mkfifo -m 600 "$FIFO"; }
   exec 3<> "$FIFO"          # read-write: opening never blocks, and writers never see "no reader"
-  local shown="" line
+  local shown="" shown_stream="" line
   while true; do
     ensure_sshd
+    ensure_stream
     local d; d=$(external_display)
     if [[ -n $d && $d != "$shown" ]]; then
-      log "monitor connected (display $d): starting desktop"
+      shown_stream=""
+      [[ -f $STATE/stream.display && $(< "$STATE/stream.display") == "$d" ]] && shown_stream=1
+      log "monitor connected (display $d${shown_stream:+, TV stream}): starting desktop"
       "$HERE/desktop.sh" start >> "$LOG" 2>&1
       show_linux "$d"
       shown=$d
@@ -83,13 +100,20 @@ run() {
       # Like unplugging headphones: pause whatever plays (MPRIS; Brave, video players).
       timeout 15 "$HERE/in-session.sh" "playerctl --all-players pause" > /dev/null 2>&1 || true
       termux-wake-unlock 2>/dev/null
-      app home
+      # An unplugged monitor leaves Linux on the phone screen: go home. The TV stream's screen
+      # closes Linux with it, and the phone may be in use: leave it alone.
+      [[ -n $shown_stream ]] || app home
       shown=""
     fi
     if read -r -t "$POLL_SECONDS" -u 3 line; then
       case $line in
-        android) log "switch to android"; [[ -n $shown ]] && app android "$shown" ;;
+        android)
+          # The TV's keyboard and mouse reach Linux only (XTest), so Android there could not be
+          # used, nor switched back from.
+          if [[ -n $shown_stream ]]; then log "switch to android: not available on the TV stream"
+          else log "switch to android"; [[ -n $shown ]] && app android "$shown"; fi ;;
         linux) log "switch to linux"; [[ -n $shown ]] && show_linux "$shown" ;;
+        check) ;;   # stream.py: a TV connected or left, look at the displays now
         *) log "ignored command: $line" ;;
       esac
     fi
@@ -103,7 +127,9 @@ case "${1:-status}" in
     ;;
   run) running && { echo "already running" >&2; exit 1; }; run ;;
   stop)
-    running && kill "$(cat "$PIDFILE")"; rm -f "$PIDFILE"; echo "dockstationd stopped" ;;
+    running && kill "$(cat "$PIDFILE")"; rm -f "$PIDFILE"
+    [[ -f $STATE/stream.pid ]] && kill "$(cat "$STATE/stream.pid")" 2>/dev/null; rm -f "$STATE/stream.pid"
+    echo "dockstationd stopped" ;;
   status)
     if running; then echo "running (pid $(cat "$PIDFILE"))"; else echo "stopped"; fi
     tail -3 "$LOG" 2>/dev/null ;;

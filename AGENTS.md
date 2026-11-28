@@ -128,6 +128,23 @@ Screenshot of the monitor for yourself:
 `adb -s <serial> shell screencap -d <physical-display-id> -p > monitor.png` (the id is the number
 in `uniqueId "local:<id>"` of the `type EXTERNAL` line in `adb shell cmd display get-displays`).
 
+### 11. Optional: the desktop on a TV over Wi-Fi
+For an Android TV / Google TV on the same Wi-Fi (sharper and smoother than Miracast, which lets
+the TV choose the resolution). Needs the app build tools from step 7. Ask the person to:
+- turn on the TV's Developer options (Settings › System › About › tap *Android TV OS build* 7
+  times) and *Wireless debugging*, then pair it with the computer: `adb pair <tv-ip>:<port>` with
+  the code the TV shows, and `adb connect <tv-ip>:<port>`;
+- open *Pair device with pairing code* in the **phone's** Wireless debugging settings and read you
+  the port and the code (Termux pairs with the phone's own Wireless debugging, once).
+
+```
+android/install-tv.sh
+```
+It asks for the phone's pairing port and code (or set `DOCKSTATION_PAIR="<port> <code>"`).
+**Verify:** `stream.py check` prints `127.0.0.1:<port>`; *Dockstation Screen* opens on the TV and
+shows the Linux desktop within ~15 s; a keyboard and mouse plugged into the TV control it.
+Wireless debugging must stay on for the stream (Android may turn it off on another Wi-Fi network).
+
 ## Checking state
 
 | What | Command |
@@ -136,6 +153,7 @@ in `uniqueId "local:<id>"` of the `type EXTERNAL` line in `adb shell cmd display
 | Background helper | `android/termux.sh '~/dockstation/dockstationd.sh status'` (log: `~/.dockstation/dockstationd.log`) |
 | App (some phones hide app logs) | `adb shell am broadcast -n app.dockstation/.CommandReceiver -a app.dockstation.COMMAND --es cmd status` |
 | Android settings | `android/settings.sh status` |
+| TV stream | `android/termux.sh 'tail ~/.dockstation/stream.log; ~/dockstation/stream.py check'` |
 | Termux frozen? | `adb shell dumpsys activity processes com.termux \| grep isFrozen` |
 
 ## Known problems
@@ -153,6 +171,7 @@ in `uniqueId "local:<id>"` of the `type EXTERNAL` line in `adb shell cmd display
 | XFCE never finishes starting | OpenGL DRI3 hang → `LIBGL_DRI3_DISABLE=1` (set by `provision.sh`) |
 | `pkill -f <pattern>` over SSH kills your own session | The pattern matched your command line; use `pkill -f "[p]attern"` |
 | App build: `d8` NullPointerException | Inner/anonymous classes or lambdas → static nested classes only |
+| TV: "Wireless debugging is off" | Turn it on (phone, same Wi-Fi). If `stream.py check` still fails, pair again: `adb pair 127.0.0.1:<port> <code>` in Termux |
 
 ## Updating
 
