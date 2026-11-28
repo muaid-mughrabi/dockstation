@@ -91,13 +91,16 @@ android/termux.sh 'timeout 30 ~/dockstation/x11-prefs.sh'
 **Verify:** prints `Done`. (Full screen, no touch key bar, mouse capture, no Android keyboard
 toolbar over Linux.)
 
-### 7. Build and install the Dockstation app
+### 7. Install the Dockstation app
 ```
-android/termux.sh 'yes | pkg install aapt2 d8 apksigner zipalign zip unzip openjdk-21 curl'
 android/install-app.sh
 ```
-The app is built on the phone from `app/` (first build downloads Google's Android SDK jars,
-SHA-1 checked). `install-app.sh` installs it, allows *Display over other apps*, and runs step 8.
+Downloads the latest [release](https://github.com/muaid-mughrabi/dockstation/releases) APK,
+checks GitHub's SHA-256, installs it, allows *Display over other apps*, and runs step 8.
+To build from source on the phone instead (needs ~300 MB of build tools):
+`android/termux.sh 'yes | pkg install aapt2 d8 apksigner zipalign zip unzip openjdk-21 curl'`
+then `android/install-app.sh --build`. Release and self-built APKs are signed differently:
+switching between them needs `adb uninstall app.dockstation` first.
 **Verify:** last line shows `data="service=running …"`.
 
 ### 8. Android settings (ask first — see Ground rules)
@@ -153,7 +156,7 @@ in `uniqueId "local:<id>"` of the `type EXTERNAL` line in `adb shell cmd display
 
 ## Updating
 
-`git pull`, then `android/termux.sh push`; re-run `android/install-app.sh` if `app/` changed, and
+`git pull`, then `android/termux.sh push`; re-run `android/install-app.sh` for a new app release, and
 `install-desktop.sh <user>` if `debian/` changed (safe to re-run). Restart the helper:
 `android/termux.sh '~/dockstation/dockstationd.sh stop; ~/dockstation/dockstationd.sh ensure'`.
 

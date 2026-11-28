@@ -5,7 +5,7 @@
 #   DOCKSTATION_SSH_KEY  SSH key for Termux (default ~/.ssh/dockstation_ed25519)
 
 DOCK_KEY="${DOCKSTATION_SSH_KEY:-$HOME/.ssh/dockstation_ed25519}"
-DOCK_HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DOCK_HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 
 # adb serial of the phone (connects over Wi-Fi if needed); prints it.
 dock_serial() {

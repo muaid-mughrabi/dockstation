@@ -299,3 +299,16 @@ public API 35 jar does not expose.
 
 Updating the app can make Android drop its accessibility service from the enabled list;
 `android/install-app.sh` builds, installs and re-applies everything.
+
+## 18. App releases
+
+The app APK is published as a GitHub Release (v0.6.0), so a setup needs no build tools or
+`android.jar` (Google's SDK jars may not be redistributed; the build downloads them from Google).
+`android/install-app.sh` downloads the latest release and checks GitHub's SHA-256; `--build`
+builds from source on the phone. Releases are signed with the key created on the first phone
+build (`~/.dockstation/app-signing.jks` in Termux, backed up outside the repo); Android only
+accepts updates signed with the same key.
+
+To publish a new version: bump `versionCode`/`versionName` in `app/AndroidManifest.xml`,
+`android/install-app.sh --build`, copy `~/dockstation/app/build/dockstation.apk` from the phone,
+`gh release create vX.Y.Z dockstation-X.Y.apk`.

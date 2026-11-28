@@ -50,7 +50,7 @@ No. The heavy lifting is done by existing open-source apps, and Dockstation ties
 | [Termux](https://termux.dev) | Linux environment on Android; runs the background helper `dockstationd` |
 | [Termux:X11](https://github.com/termux/termux-x11) | Shows the Linux desktop (X11) on the screen |
 | Debian 13 via `proot-distro` | The Linux distribution (XFCE, Brave, …) inside Termux |
-| **Dockstation app** (this repo, `app/`) | Opens Linux or Android on the monitor, starts everything at boot, keeps the keyboard on the monitor |
+| **Dockstation app** (this repo, `app/`; ready-made APK under [Releases](https://github.com/muaid-mughrabi/dockstation/releases)) | Opens Linux or Android on the monitor, starts everything at boot, keeps the keyboard on the monitor |
 
 ### Does it need developer mode?
 
@@ -145,7 +145,7 @@ Miracast**: it only mirrors the phone screen and cannot be a separate desktop.
 
 | Path | Runs on | Purpose |
 |---|---|---|
-| `app/` | built on the phone | Dockstation app: displays, boot start, input forwarding, quick-settings tile |
+| `app/` | Phone | Dockstation app source (plain Java, `app/build.sh` builds it in Termux); APKs under Releases |
 | `termux/dockstationd.sh` | Phone (Termux) | Monitor detection, desktop start, sshd, switch requests |
 | `termux/desktop.sh` | Phone (Termux) | `start` / `stop` / `status` of X, audio, VirGL, input receiver and XFCE |
 | `termux/x11.sh`, `termux/x11-prefs.sh` | Phone (Termux) | X server; Termux:X11 preferences |
@@ -169,8 +169,8 @@ problems.
 **By hand**: the same steps are in [`AGENTS.md`](AGENTS.md) — connect the phone
 (`android/connect.sh`), SSH into Termux (`android/bootstrap-termux.sh`), copy the scripts
 (`android/termux.sh push`), install Termux:X11 (`android/install-termux-x11.sh`), install the
-desktop (`install-desktop.sh <user>` in Termux), build and install the app
-(`android/install-app.sh`), enable the start-up hook. `docs/setup-log.md` explains why each piece
+desktop (`install-desktop.sh <user>` in Termux), install the app (`android/install-app.sh`
+downloads the latest release; `--build` builds it from source), enable the start-up hook. `docs/setup-log.md` explains why each piece
 exists.
 
 ## Troubleshooting
