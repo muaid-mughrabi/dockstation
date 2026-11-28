@@ -68,7 +68,12 @@ final class AudioBridge {
                     track = newTrack(c);
                     pump(s.getInputStream(), track);
                 } catch (IOException e) {
-                    // receiver not running (desktop stopped): try again later
+                    // receiver not running (desktop stopped) or the track died: try again later
+                } catch (RuntimeException e) {
+                    // Android audio errors (e.g. while the monitor is unplugged/re-plugged) must not
+                    // kill this thread — an uncaught exception crashes the app and Android then
+                    // switches its accessibility service off.
+                    Log.w(Screens.TAG, "phone speaker: " + e);
                 } finally {
                     b.connected = false;
                     b.playing = false;
@@ -101,10 +106,16 @@ final class AudioBridge {
                     continue;
                 }
                 if (!b.playing) {
+                    if (track.getState() != AudioTrack.STATE_INITIALIZED) {
+                        throw new IOException("AudioTrack not initialised");
+                    }
                     track.play();
                     b.playing = true;
                 }
-                track.write(buf, 0, n & ~3);
+                if (track.write(buf, 0, n & ~3) < 0) {
+                    // e.g. ERROR_DEAD_OBJECT after Android re-routed audio: rebuild the track
+                    throw new IOException("AudioTrack write failed");
+                }
             }
         }
 

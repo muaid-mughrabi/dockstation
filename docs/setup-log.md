@@ -345,3 +345,14 @@ process used ~90 % drawing a maximised 2560x1440 video — see docs/benchmarks.m
 App 0.9 tried MEDIA again: still gain `-inf` on the speaker while the monitor is connected
 (Android avoids playing media twice, even when the monitor has no speakers; regular apps cannot
 change media routing, and `cmd audio` has no routing command). App 0.10 is back to ALARM.
+
+### Phone speaker after re-plugging (app 0.11)
+
+After unplugging and re-plugging the monitor the phone speaker stayed silent: Android re-routed
+audio, the app's stream broke (PulseAudio: `protocol-simple.c: write(): ... 32`, broken pipe) and
+the player never came back (`phoneSpeaker=not-connected`), while Brave kept playing into the
+`phone_speaker` sink. App 0.11 rebuilds the AudioTrack when a write fails or it is not initialised,
+and catches any runtime error in the player thread instead of letting it die.
+
+`connect.sh` now also uses adb's own mDNS connection (`adb-…._adb-tls-connect._tcp`) when that is
+the only one — the advertised IP:port can be stale after Wireless debugging is re-enabled.

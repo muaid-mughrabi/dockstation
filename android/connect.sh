@@ -18,6 +18,10 @@ if [[ $count == 1 ]]; then echo "$devices"; exit 0; fi
 if (( count > 1 )); then
   echo "Several phones connected ($(echo $devices)); set DOCKSTATION_SERIAL to choose one." >&2; exit 1
 fi
+# adb may already have auto-connected over Wi-Fi under the phone's mDNS name (possibly listed
+# twice): use it. (SSH then goes through an adb tunnel, see lib.sh.)
+mdns=$(adb devices | awk 'NR>1 && $2=="device" && $1 ~ /_adb-tls-connect/ {print $1; exit}')
+if [[ -n $mdns ]]; then echo "$mdns"; exit 0; fi
 
 # Candidates: adb's own discovery (Linux, macOS, Windows) — its cache can hold stale ports, so
 # every candidate is tried — then macOS dns-sd (adb's mDNS backend is sometimes disabled there).
