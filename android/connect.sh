@@ -19,25 +19,30 @@ if (( count > 1 )); then
   echo "Several phones connected ($(echo $devices)); set DOCKSTATION_SERIAL to choose one." >&2; exit 1
 fi
 
-# adb's own discovery (works on Linux, macOS, Windows).
-target=$(adb mdns services 2>/dev/null | awk -v s="$SERVICE" '$0 ~ s {print $NF; exit}')
-
-# macOS fallback: dns-sd (adb's mDNS backend is sometimes disabled there).
-if [[ -z $target ]] && command -v dns-sd > /dev/null; then
+# Candidates: adb's own discovery (Linux, macOS, Windows) — its cache can hold stale ports, so
+# every candidate is tried — then macOS dns-sd (adb's mDNS backend is sometimes disabled there).
+candidates=$(adb mdns services 2>/dev/null | awk -v s="$SERVICE" '$0 ~ s {print $NF}')
+if command -v dns-sd > /dev/null; then
   run_for() { local secs=$1; shift; "$@" & local pid=$!; sleep "$secs"; kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }
-  instance=$(run_for 4 dns-sd -B "$SERVICE" local. 2>/dev/null | awk '/Add/ {print $NF; exit}')
-  if [[ -n $instance ]]; then
+  for instance in $(run_for 4 dns-sd -B "$SERVICE" local. 2>/dev/null | awk '/Add/ {print $NF}' | sort -u); do
     hostport=$(run_for 3 dns-sd -L "$instance" "$SERVICE" local. 2>/dev/null | awk '/can be reached at/ {print $(NF-2); exit}')
+    [[ -n $hostport ]] || continue
     host=${hostport%:*}; host=${host%.}; port=${hostport##*:}
     ip=$(dscacheutil -q host -a name "$host" 2>/dev/null | awk '/ip_address/ {print $2; exit}')
-    target="${ip:-$host}:$port"
-  fi
+    candidates="$candidates ${ip:-$host}:$port"
+  done
 fi
+
+target=""
+for c in $candidates; do
+  adb connect "$c" > /dev/null 2>&1 || true
+  if [[ $(adb -s "$c" get-state 2>/dev/null) == device ]]; then target=$c; break; fi
+  adb disconnect "$c" > /dev/null 2>&1 || true
+done
 
 [[ -n $target ]] || {
   echo "No phone found. Connect it by USB with USB debugging on, or turn on Wireless debugging" \
        "(same Wi-Fi) and pair once with: adb pair <ip>:<pairing-port>" >&2
   exit 1
 }
-adb connect "$target" >&2
 echo "$target"
