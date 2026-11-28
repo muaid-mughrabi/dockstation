@@ -91,3 +91,9 @@ so the container cannot see the Termux home directory or phone storage.
   long-running desktop programs must be started from inside the session.
 - `adb screencap` shows the top ~56 px of the monitor black even though the panel is drawn
   there; trust the monitor, not the screenshot, for that strip.
+- **Frozen picture**: after restarting the X server, the Termux:X11 app can keep showing the
+  last frame — the pointer moves (the app draws it) but clicks seem to do nothing because the
+  results are never shown. Restarting the app fixes it; `android/show-desktop.sh` now always
+  does that. X and the desktop keep running meanwhile.
+- xfwm4's compositor is currently off (`use_compositing=false`) while diagnosing; with
+  software rendering it mostly costs CPU (shadows, transparency).
