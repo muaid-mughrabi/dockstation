@@ -9,7 +9,10 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 LINUX_USER=${1:-${LINUX_USER:-user}}
 CONTAINER=debian
 
-pkg install -y proot-distro pulseaudio termux-x11-nightly
+# Termux packages: X server (from x11-repo), container tool, audio, GPU server, X helpers.
+yes | pkg install x11-repo
+yes | pkg install proot-distro pulseaudio termux-x11-nightly virglrenderer-android \
+  xorg-xdpyinfo xdotool
 
 if ! proot-distro list 2>&1 | sed "s/\x1b\[[0-9;]*[A-Za-z]//g" | grep -qw "$CONTAINER"; then
   proot-distro install -n "$CONTAINER" debian:stable

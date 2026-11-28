@@ -67,8 +67,9 @@ Dockstation app (on Android 13+, first tap *Allow restricted settings* in its ap
 it is installed from outside the Play Store), and *Battery › Unrestricted* for Termux,
 Termux:X11 and Dockstation.
 
-The setup scripts in this repo currently drive these steps from a computer over adb
-(`android/settings.sh`); a phone-only installer is planned.
+The setup scripts in this repo drive these steps from a computer over adb (USB or Wi-Fi), so an
+agent or a person can install everything in one session — see [`AGENTS.md`](AGENTS.md). A
+phone-only installer is planned.
 
 ## Wireless (casting) instead of USB-C
 
@@ -150,14 +151,23 @@ Miracast**: it only mirrors the phone screen and cannot be a separate desktop.
 | `debian/provision.sh` | Debian | Packages, XFCE, locale, user, proot fixes (D-Bus, OpenGL), `gpu` |
 | `debian/dockstation-linux.sh` | Debian | `dockstation` command, Android dock button, Ctrl+Alt+A, `dockstation-input` |
 | `debian/apps/brave.sh` | Debian | Brave with the flags proot needs |
-| `android/*.sh` | Computer | adb discovery, Android settings (apply/revert), SSH/push helpers, `install-app.sh` |
+| `android/*.sh` | Computer | Setup over adb (USB or Wi-Fi): connect, Termux SSH bootstrap, Termux:X11 and app install, Android settings (apply/revert), SSH/push helpers |
+| `AGENTS.md` | — | Installation instructions for AI coding agents (and humans) |
 | `docs/` | — | Device facts, decisions, setup log, benchmarks |
 
 ## Setting up a phone
 
-See `docs/setup-log.md` for every step; in short: Termux + Termux:X11, `android/settings.sh apply`,
-`termux/install-desktop.sh`, build and install the app (`app/build.sh`), grant it "display over
-other apps", append `termux/bashrc-snippet.sh` to Termux's `~/.bashrc`.
+**With an AI coding agent** (Claude Code or similar): open this repo on a computer with `adb`,
+connect the phone, and ask the agent to *"install Dockstation on my phone"*. It follows
+[`AGENTS.md`](AGENTS.md): step-by-step commands with checks, what it must ask you first, and known
+problems.
+
+**By hand**: the same steps are in [`AGENTS.md`](AGENTS.md) — connect the phone
+(`android/connect.sh`), SSH into Termux (`android/bootstrap-termux.sh`), copy the scripts
+(`android/termux.sh push`), install Termux:X11 (`android/install-termux-x11.sh`), install the
+desktop (`install-desktop.sh <user>` in Termux), build and install the app
+(`android/install-app.sh`), enable the start-up hook. `docs/setup-log.md` explains why each piece
+exists.
 
 ## Troubleshooting
 

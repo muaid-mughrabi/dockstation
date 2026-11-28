@@ -5,15 +5,15 @@
 #   android/install-app.sh
 set -euo pipefail
 cd "$(dirname "$0")"
-SERIAL=$(./connect.sh)
+source ./lib.sh
+SERIAL=$(dock_serial)
+dock_ssh_target
 s() { adb -s "$SERIAL" shell "$@"; }
 
 ./termux.sh push > /dev/null
 ./termux.sh 'cd ~/dockstation/app && ./build.sh 2>&1 | grep -vE "^Note:" | tail -1'
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-HOST=${SERIAL%:*}
-scp -q -o "ControlPath=$HOME/.ssh/cm-dockstation-%C" -i "${DOCKSTATION_SSH_KEY:-$HOME/.ssh/dockstation_ed25519}" \
-  -P 8022 "$HOST":dockstation/app/build/dockstation.apk "$tmp/"
+scp "${DOCK_SCP_OPTS[@]}" "$DOCK_SSH_HOST":dockstation/app/build/dockstation.apk "$tmp/"
 adb -s "$SERIAL" install -r "$tmp/dockstation.apk"
 s appops set app.dockstation SYSTEM_ALERT_WINDOW allow
 s am start -n app.dockstation/.LinuxActivity > /dev/null   # leave Android's "stopped" state

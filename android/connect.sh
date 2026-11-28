@@ -1,27 +1,43 @@
 #!/usr/bin/env bash
-# Find the phone's wireless-debugging endpoint on the local network and connect adb to it.
-# The port changes every time wireless debugging is toggled, so we discover it via mDNS
-# (macOS dns-sd) instead of hard-coding it. The Mac must already be paired with the phone.
+# Find the phone and print its adb serial, connecting over Wi-Fi if needed.
 #
-# Usage: android/connect.sh        -> prints the adb serial (ip:port) on success
+#   android/connect.sh      -> prints the adb serial (USB serial or ip:port)
+#
+# Order: $DOCKSTATION_SERIAL; the one phone adb already sees (USB or Wi-Fi); adb's own mDNS
+# discovery of a paired phone with Wireless debugging on; macOS dns-sd as a fallback.
+# The wireless-debugging port changes each time it is toggled, so it is discovered, not stored.
 set -euo pipefail
-
 SERVICE="_adb-tls-connect._tcp"
 
-# Run a command for N seconds, then stop it (dns-sd browses forever).
-run_for() { local secs=$1; shift; "$@" & local pid=$!; sleep "$secs"; kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }
+if [[ -n ${DOCKSTATION_SERIAL:-} ]]; then echo "$DOCKSTATION_SERIAL"; exit 0; fi
 
-# Already connected? Reuse it.
-existing=$(adb devices | awk 'NR>1 && $2=="device" && $1 ~ /:[0-9]+$/ {print $1; exit}')
-if [[ -n "${existing}" ]]; then echo "${existing}"; exit 0; fi
+# Already connected? Reuse it (prefer a single device; mDNS duplicates of it are skipped).
+devices=$(adb devices | awk 'NR>1 && $2=="device" && $1 !~ /_adb-tls-connect/ {print $1}')
+count=$(printf '%s' "$devices" | grep -c . || true)
+if [[ $count == 1 ]]; then echo "$devices"; exit 0; fi
+if (( count > 1 )); then
+  echo "Several phones connected ($(echo $devices)); set DOCKSTATION_SERIAL to choose one." >&2; exit 1
+fi
 
-instance=$(run_for 4 dns-sd -B "$SERVICE" local. 2>/dev/null | awk '/Add/ {print $NF; exit}')
-[[ -n "${instance}" ]] || { echo "No phone found. Is Wireless debugging on and the phone on the same Wi-Fi?" >&2; exit 1; }
+# adb's own discovery (works on Linux, macOS, Windows).
+target=$(adb mdns services 2>/dev/null | awk -v s="$SERVICE" '$0 ~ s {print $NF; exit}')
 
-target=$(run_for 3 dns-sd -L "$instance" "$SERVICE" local. 2>/dev/null | awk '/can be reached at/ {print $(NF-2); exit}')
-host=${target%:*}; port=${target##*:}
-host=${host%.}
-ip=$(dscacheutil -q host -a name "$host" | awk '/ip_address/ {print $2; exit}')
+# macOS fallback: dns-sd (adb's mDNS backend is sometimes disabled there).
+if [[ -z $target ]] && command -v dns-sd > /dev/null; then
+  run_for() { local secs=$1; shift; "$@" & local pid=$!; sleep "$secs"; kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }
+  instance=$(run_for 4 dns-sd -B "$SERVICE" local. 2>/dev/null | awk '/Add/ {print $NF; exit}')
+  if [[ -n $instance ]]; then
+    hostport=$(run_for 3 dns-sd -L "$instance" "$SERVICE" local. 2>/dev/null | awk '/can be reached at/ {print $(NF-2); exit}')
+    host=${hostport%:*}; host=${host%.}; port=${hostport##*:}
+    ip=$(dscacheutil -q host -a name "$host" 2>/dev/null | awk '/ip_address/ {print $2; exit}')
+    target="${ip:-$host}:$port"
+  fi
+fi
 
-adb connect "${ip:-$host}:${port}" >&2
-echo "${ip:-$host}:${port}"
+[[ -n $target ]] || {
+  echo "No phone found. Connect it by USB with USB debugging on, or turn on Wireless debugging" \
+       "(same Wi-Fi) and pair once with: adb pair <ip>:<pairing-port>" >&2
+  exit 1
+}
+adb connect "$target" >&2
+echo "$target"
