@@ -127,10 +127,12 @@ final class AudioBridge {
             int min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO,
                     AudioFormat.ENCODING_PCM_16BIT);
             AudioTrack t = new AudioTrack.Builder()
-                    // USAGE_ALARM, not MEDIA: while media is routed to the monitor, Android mutes
-                    // the media volume group on the speaker outputs (-758 dB in
-                    // dumpsys media.audio_policy); the alarm group stays audible there.
-                    // Loudness follows Android's alarm volume.
+                    // USAGE_ALARM, not MEDIA. While a monitor is connected, Android routes media to
+                    // it and mutes the media volume group on the phone speaker (so sound doesn't
+                    // play twice) — even if the monitor has no speakers. Measured: a MEDIA track
+                    // on the speaker output gets gain -inf; an ALARM track is audible. Apps cannot
+                    // change media routing (system permission), and `cmd audio` has no routing
+                    // command. Loudness follows Android's alarm volume.
                     .setAudioAttributes(new AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_ALARM)
                             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)

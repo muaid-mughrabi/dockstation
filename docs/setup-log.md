@@ -341,3 +341,7 @@ the ringer mode too). The ALARM group stays audible on the speaker, so `AudioBri
 
 "Video runs slower" was not the audio (PulseAudio ~5 % of a core, app 0.2 %): Brave's GPU
 process used ~90 % drawing a maximised 2560x1440 video — see docs/benchmarks.md.
+
+App 0.9 tried MEDIA again: still gain `-inf` on the speaker while the monitor is connected
+(Android avoids playing media twice, even when the monitor has no speakers; regular apps cannot
+change media routing, and `cmd audio` has no routing command). App 0.10 is back to ALARM.
