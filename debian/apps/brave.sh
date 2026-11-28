@@ -41,6 +41,13 @@ mkdir -p "$APPS"
 sed -E 's#^Exec=/usr/bin/brave-browser-stable#Exec=/usr/local/bin/brave#' \
   /usr/share/applications/brave-browser.desktop > "$APPS/brave-browser.desktop"
 
+# Second entry that renders on the phone's GPU through VirGL, to compare with the default.
+# GPU compositing/WebGL work; GPU rasterization through VirGL draws pages without any text,
+# so rasterization stays on the CPU.
+sed -E -e 's#^Exec=/usr/bin/brave-browser-stable#Exec=/usr/local/bin/gpu /usr/local/bin/brave --ignore-gpu-blocklist --disable-gpu-rasterization#' \
+  -e 's#^Name=(.*)$#Name=\1 (GPU)#' -e '/^Name\[/d' \
+  /usr/share/applications/brave-browser.desktop > "$APPS/brave-browser-gpu.desktop"
+
 # Default browser for XFCE (the dock's web browser icon and links in other apps).
 mkdir -p "$HOME_DIR/.config/xfce4"
 HELPERS="$HOME_DIR/.config/xfce4/helpers.rc"

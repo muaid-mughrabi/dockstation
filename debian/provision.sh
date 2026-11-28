@@ -36,6 +36,18 @@ apt-get install -y --no-install-recommends libgl1 libegl1 libgl1-mesa-dri mesa-u
 grep -q '^LIBGL_DRI3_DISABLE=' /etc/environment || echo 'LIBGL_DRI3_DISABLE=1' >> /etc/environment
 grep -q '^NO_AT_BRIDGE=' /etc/environment || echo 'NO_AT_BRIDGE=1' >> /etc/environment
 
+echo "== GPU opt-in command"
+# Termux runs virgl_test_server_android (Adreno via Android's GL driver). Heavy 3D runs 3-7x
+# faster through it, but light drawing is slower (frames are copied back), so it is per app:
+#   gpu <command>
+cat > /usr/local/bin/gpu <<'SH'
+#!/bin/sh
+# Run a program with OpenGL on the phone's GPU (VirGL). Needs the desktop's VirGL server.
+[ -S /tmp/.virgl_test ] || echo "gpu: VirGL server not running; using software rendering" >&2
+GALLIUM_DRIVER=virpipe exec "$@"
+SH
+chmod 755 /usr/local/bin/gpu
+
 echo "== D-Bus session bus under proot"
 # proot fakes the user id, but the kernel reports the real Android uid on the socket, so the
 # default EXTERNAL auth never matches: panel plugins, xfconf and settings silently fail.

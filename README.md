@@ -28,7 +28,9 @@ Linux desktop running inside Termux.
 | Debian 13 + XFCE desktop (isolated container) | done |
 | Audio (PulseAudio → Android → monitor over HDMI) | plays without errors |
 | Brave browser (default browser, proot launch flags) | done |
-| More apps (VS Code, LibreOffice), GPU acceleration (VirGL first) | planned |
+| GPU acceleration via VirGL, opt-in per app (`gpu <app>`, "Brave (GPU)") | done, being compared |
+| Phantom process killer disabled (Android kills Termux children otherwise) | done |
+| More apps (VS Code, LibreOffice) | planned |
 | One-tap start/stop from the phone | planned |
 
 ## Layout

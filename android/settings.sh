@@ -9,21 +9,38 @@ cd "$(dirname "$0")"
 SERIAL=$(./connect.sh)
 s() { adb -s "$SERIAL" shell "$@"; }
 
-# namespace key  desired  baseline(value found on 2026-11-28 before any change)
+# namespace key  desired  baseline(value found on 2026-11-28 before any change; null = unset)
 SETTINGS=(
-  "global force_desktop_mode_on_external_displays 1 1"   # monitor is its own desktop, not a mirror
-  "global enable_freeform_support                1 1"   # windows on the external display
-  "global stay_on_while_plugged_in              15 0"   # don't sleep while charging (phone sleeping = monitor goes black)
+  "global force_desktop_mode_on_external_displays 1 1"      # monitor is its own desktop, not a mirror
+  "global enable_freeform_support                1 1"      # windows on the external display
+  "global stay_on_while_plugged_in              15 0"      # don't sleep while charging (phone sleeping = monitor goes black)
+  "global settings_enable_monitor_phantom_procs false null" # = Developer options > "Disable child process restrictions"
 )
+# Android 12+ kills an app's child processes beyond 32 ("phantom process killer"): with XFCE,
+# Brave and helpers running, Termux loses the X server, desktop and sshd ("signal 9").
+PHANTOM_MAX=2147483647
+
+put() { if [[ $3 == null ]]; then s settings delete "$1" "$2" >/dev/null; else s settings put "$1" "$2" "$3"; fi; }
 
 case "${1:-status}" in
   status)
     for row in "${SETTINGS[@]}"; do read -r ns key want base <<<"$row"
-      printf '%-45s now=%-5s desired=%-3s baseline=%s\n' "$ns/$key" "$(s settings get "$ns" "$key")" "$want" "$base"; done ;;
+      printf '%-50s now=%-6s desired=%-6s baseline=%s\n' "$ns/$key" "$(s settings get "$ns" "$key")" "$want" "$base"; done
+    printf '%-50s now=%-6s desired=%s\n' "device_config activity_manager/max_phantom_processes" \
+      "$(s device_config get activity_manager max_phantom_processes)" "$PHANTOM_MAX"
+    printf '%-50s now=%s\n' "device_config sync (persistent = not reset by Google)" "$(s device_config get_sync_disabled_for_tests)" ;;
   apply|revert)
     for row in "${SETTINGS[@]}"; do read -r ns key want base <<<"$row"
       val=$([[ $1 == apply ]] && echo "$want" || echo "$base")
-      s settings put "$ns" "$key" "$val"; echo "$ns/$key = $val"; done
+      put "$ns" "$key" "$val"; echo "$ns/$key = $val"; done
+    if [[ $1 == apply ]]; then
+      s device_config set_sync_disabled_for_tests persistent
+      s device_config put activity_manager max_phantom_processes "$PHANTOM_MAX"
+    else
+      s device_config delete activity_manager max_phantom_processes || true
+      s device_config set_sync_disabled_for_tests none
+    fi
+    echo "device_config activity_manager/max_phantom_processes = $(s device_config get activity_manager max_phantom_processes)"
     echo "Desktop-mode changes take effect after a reboot (adb reboot)." ;;
   *) echo "usage: $0 status|apply|revert" >&2; exit 2 ;;
 esac

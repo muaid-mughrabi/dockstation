@@ -13,6 +13,7 @@ LINUX_USER=$(cat "$STATE/linux-user" 2>/dev/null || echo user)
 # On the Play Store build of Termux, programs run via Android's linker, so the process name is
 # not the program name: match on the full command path instead of using pgrep -x.
 pulse_pids() { pgrep -f "^$PREFIX/bin/pulseaudio( |\$)"; }
+virgl_pids() { pgrep -f "^($PREFIX/bin/)?virgl_test_server_android( |\$)"; }
 session_running() { [[ -f $SESSION_PID ]] && kill -0 "$(cat "$SESSION_PID")" 2>/dev/null; }
 
 case "${1:-status}" in
@@ -26,6 +27,11 @@ case "${1:-status}" in
       setsid pulseaudio --exit-idle-time=-1 \
         --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" \
         > "$STATE/pulseaudio.log" 2>&1 < /dev/null &
+    fi
+    # GPU: VirGL server draws with Android's Adreno driver; apps opt in with "gpu <app>"
+    # (GALLIUM_DRIVER=virpipe), talking to it through the shared tmp dir.
+    if ! virgl_pids > /dev/null; then
+      setsid virgl_test_server_android > "$STATE/virgl.log" 2>&1 < /dev/null &
     fi
     if session_running; then
       echo "XFCE already running (pid $(cat "$SESSION_PID"))"
@@ -42,12 +48,14 @@ case "${1:-status}" in
     if session_running; then kill -- -"$(cat "$SESSION_PID")" 2>/dev/null || kill "$(cat "$SESSION_PID")"; fi
     rm -f "$SESSION_PID"
     pulse_pids | xargs -r kill 2>/dev/null || true
+    virgl_pids | xargs -r kill 2>/dev/null || true
     "$HERE/x11.sh" stop
     termux-wake-unlock 2>/dev/null || true
     echo "Desktop stopped" ;;
   status)
     echo "X server: $("$HERE/x11.sh" status)"
     if session_running; then echo "XFCE:     running (pid $(cat "$SESSION_PID"))"; else echo "XFCE:     stopped"; fi
-    pulse_pids > /dev/null && echo "Audio:    running" || echo "Audio:    stopped" ;;
+    pulse_pids > /dev/null && echo "Audio:    running" || echo "Audio:    stopped"
+    virgl_pids > /dev/null && echo "GPU:      VirGL server running" || echo "GPU:      VirGL server stopped" ;;
   *) echo "usage: $0 start|stop|status" >&2; exit 2 ;;
 esac

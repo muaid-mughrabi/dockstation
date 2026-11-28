@@ -109,3 +109,38 @@ Installs `brave-browser` from Brave's APT repo (arm64), a `/usr/local/bin/brave`
 with `--no-sandbox --test-type --disable-dev-shm-usage --password-store=basic`, a menu
 entry using it, and makes it XFCE's default web browser (dock icon, links).
 Brave 1.100.59 started from the dock and showed its welcome page.
+
+## 8. Phantom process killer
+
+Android 12+ kills an app's child processes beyond 32. With XFCE + Brave + helpers, Termux lost
+the X server, desktop, Brave and sshd at once; the Termux terminal showed
+`[Process completed (signal 9)]`. Fixed with `android/settings.sh apply`
+(= Developer options > "Disable child process restrictions", plus
+`device_config activity_manager max_phantom_processes`, with config sync pinned so Google's
+remote config does not reset it).
+
+## 9. GPU through VirGL
+
+`pkg install virglrenderer-android`; `desktop.sh` starts `virgl_test_server_android`, which
+draws with Android's Adreno driver. Debian apps opt in with `gpu <command>`
+(`GALLIUM_DRIVER=virpipe`), talking through the shared `/tmp/.virgl_test` socket.
+
+glmark2 at 1280x720, software (llvmpipe) vs GPU (virgl, Adreno 740):
+
+| scene | llvmpipe | virgl |
+|---|---|---|
+| terrain | 4 FPS | 29 FPS |
+| refract | 12 FPS | 42 FPS |
+| shading (phong) | 117 FPS | 82 FPS |
+| texture | 215 FPS | 79 FPS |
+
+Heavy 3D is 3-7x faster; light drawing is slower (every frame is copied back), so GPU stays
+opt-in per app rather than global.
+
+Brave in GPU mode ("Brave Web Browser (GPU)" menu entry): `brave://gpu` shows
+`ANGLE (Mesa, virgl (Adreno (TM) 740), OpenGL ES 3.2)`, compositing/WebGL/WebGPU hardware
+accelerated. GPU rasterization renders pages with no text, so it uses
+`--disable-gpu-rasterization`.
+
+`glxinfo` fails with `BadMatch (X_GetImage)` under virpipe because it never maps its window;
+programs that show a window (glmark2, Brave) work.
