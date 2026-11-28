@@ -4,6 +4,10 @@ Turn your phone into a pocket PC: plug it into a monitor over USB-C and get a re
 desktop with overlapping, resizable windows, while the phone itself stays a normal phone. No root
 needed. Inspired by Samsung DeX.
 
+> **AI agents:** if you were asked to install or set up Dockstation on a phone, follow
+> [`AGENTS.md`](AGENTS.md) step by step — it lists what to ask the person first, the exact
+> commands with a check after each, and known problems. Don't improvise the setup.
+
 - **Linux on the monitor**: Debian 13 + XFCE + Brave, running inside Termux (no root, no VM).
 - **Phone stays usable**: touch and the on-screen keyboard keep working on the phone, while the
   external keyboard and mouse keep working on the Linux desktop.
