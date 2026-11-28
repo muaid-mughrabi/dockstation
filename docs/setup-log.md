@@ -380,3 +380,15 @@ Status after a re-plug showed `mouseFixes=0` and the player `stage=release-track
 - Confirmed: the player hangs in `AudioTrack.release()` while Android re-routes. A 5 s watchdog
   starts a fresh player when one is stuck in an Android audio call; an abandoned thread no
   longer overwrites the status.
+
+## 20. Mouse on the phone after re-plugging: take it over (app 0.14)
+
+Android 15 here assigns the mouse ("Pointer Display ID" in `dumpsys input`) by rules apps cannot
+influence: tapping the monitor moved keyboard focus but not the mouse; restarting Termux:X11 on the
+monitor and simulated mouse clicks did not either (simulated mouse events are redirected to the
+pointer display). So app 0.14 (`MouseRouter`) watches the mouse without taking it
+(`setObservedMotionEventSources`) and, when mouse events arrive on the phone while Linux is in
+front on the monitor, takes the mouse and drives Linux's pointer through dockstation-input
+(relative motion, buttons, wheel). Android's arrow stays on the phone, so the monitor shows one
+cursor. Both calls are hidden API on Android 15 → `hidden_api_policy=1` (in `settings.sh`); without
+it the app reports `mouse=unsupported` and leaves the mouse alone.

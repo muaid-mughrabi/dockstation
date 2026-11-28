@@ -11,6 +11,7 @@ import android.util.SparseArray;
 import android.view.Display;
 import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
@@ -32,7 +33,7 @@ import java.util.List;
  *
  * On/off: "Monitor input" quick-settings tile ({@link Prefs#monitorInput}).
  */
-public final class InputRouterService extends AccessibilityService {
+public final class InputRouterService extends AccessibilityService implements MouseRouter.Host {
     private static final String TERMUX_X11 = "com.termux.x11";
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable check = new Check(this);
@@ -44,6 +45,7 @@ public final class InputRouterService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         link = new InputLink(this);
+        mouse = new MouseRouter(this, this, link);   // keeps the mouse on Linux while docked
         audio = new AudioBridge(this);   // Linux's "Phone speaker" output
         main.postDelayed(audioWatchdog, 5000);
         devices = new Devices(this);
@@ -56,6 +58,22 @@ public final class InputRouterService extends AccessibilityService {
 
     private Devices devices;
     private AudioBridge audio;
+    private MouseRouter mouse;
+
+    @Override
+    public void onMotionEvent(MotionEvent e) {
+        if (mouse != null) mouse.onMotionEvent(e);
+    }
+
+    @Override
+    public boolean linuxOnMonitor() {
+        return Screens.externalDisplay(this) >= 0 && TERMUX_X11.equals(lastFront);
+    }
+
+    @Override
+    public int monitorDisplay() {
+        return Screens.externalDisplay(this);
+    }
     private int mouseFixes;   // for "status"
     private final Runnable mouseFix = new MouseFix(this);
 
@@ -182,7 +200,8 @@ public final class InputRouterService extends AccessibilityService {
                 + " lastFront=" + (s != null ? s.lastFront : null)
                 + " sent=" + (s != null && s.link != null ? s.link.sent() : 0)
                 + " mouseFixes=" + (s != null ? s.mouseFixes : 0)
-                + " phoneSpeaker=" + (s != null && s.audio != null ? s.audio.status() : "off");
+                + " phoneSpeaker=" + (s != null && s.audio != null ? s.audio.status() : "off")
+                + " mouse=" + (s != null && s.mouse != null ? s.mouse.status() : "off");
     }
 
     /** Re-evaluate now (e.g. after the tile was switched). */
@@ -246,6 +265,7 @@ public final class InputRouterService extends AccessibilityService {
                         && TERMUX_X11.equals(s.lastFront);
             }
             s.setForwarding(want);
+            if (s.mouse != null) s.mouse.update();
         }
 
         private static int focusedDisplay(SparseArray<List<AccessibilityWindowInfo>> all) {

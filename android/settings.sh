@@ -28,6 +28,10 @@ SETTINGS=(
   # were none before this project.)
   "secure enabled_accessibility_services com.termux.x11/com.termux.x11.utils.KeyInterceptor:app.dockstation/app.dockstation.InputRouterService null"
   "secure accessibility_enabled 1 0"
+  # Lets apps reach Android functions outside the public SDK by reflection (permission checks
+  # still apply). Dockstation needs two of them to watch the mouse without taking it
+  # (AccessibilityServiceInfo#setObservedMotionEventSources, InputEvent#getDisplayId).
+  "global hidden_api_policy 1 null"
 )
 # Battery: "Unrestricted" + allowed to run in the background (not enough on its own on ZTE).
 APPS=(com.termux com.termux.x11 app.dockstation)
