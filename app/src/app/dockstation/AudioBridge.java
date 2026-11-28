@@ -127,8 +127,12 @@ final class AudioBridge {
             int min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO,
                     AudioFormat.ENCODING_PCM_16BIT);
             AudioTrack t = new AudioTrack.Builder()
+                    // USAGE_ALARM, not MEDIA: while media is routed to the monitor, Android mutes
+                    // the media volume group on the speaker outputs (-758 dB in
+                    // dumpsys media.audio_policy); the alarm group stays audible there.
+                    // Loudness follows Android's alarm volume.
                     .setAudioAttributes(new AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setUsage(AudioAttributes.USAGE_ALARM)
                             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                             .build())
                     .setAudioFormat(new AudioFormat.Builder()

@@ -330,3 +330,14 @@ it has no speakers). Termux's `module-aaudio-sink` has no device option, so:
 
 VS Code: `debian/apps/vscode.sh` (Microsoft's arm64 repo, `code` 1.148; launcher adds
 `--no-sandbox --password-store=basic`).
+
+### Phone speaker: why the stream is an alarm (app 0.8)
+
+With app 0.7 the track was routed to the speaker but silent: `dumpsys media.audio_flinger` showed
+its gain as `-inf`, and `dumpsys media.audio_policy` showed the MUSIC volume group at -758 dB on
+every speaker output while media is routed to the monitor (notification/ring/system were muted by
+the ringer mode too). The ALARM group stays audible on the speaker, so `AudioBridge` uses
+`USAGE_ALARM` (gain then -30 dB here); loudness follows Android's alarm volume.
+
+"Video runs slower" was not the audio (PulseAudio ~5 % of a core, app 0.2 %): Brave's GPU
+process used ~90 % drawing a maximised 2560x1440 video — see docs/benchmarks.md.
