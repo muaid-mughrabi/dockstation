@@ -11,6 +11,7 @@ Linux desktop running inside Termux, with Android one key press away.
 | Use the desktop | Plug the phone into the monitor. The Linux desktop starts and appears full screen (a few seconds). |
 | Switch to Android on the monitor | Click the **Android** (phone) button at the end of the dock, or press **Ctrl+Alt+A**. Linux keeps running. |
 | Switch back to Linux | On Android's monitor desktop, open the app drawer (round button) → **Linux Desktop**. |
+| Keyboard/mouse went to the phone (you touched the phone) | Swipe down on the phone → tap the **Desktop** tile (or the **Linux Desktop** icon), then click once on the monitor. Android gives input to one screen at a time; touching the phone takes it. |
 | Stop using the monitor | Unplug. Linux keeps running (apps stay open, like DeX); the phone returns to its home screen and the wake lock is released. |
 | After a phone reboot | Nothing: the Dockstation app opens Termux once at boot, which starts everything. |
 

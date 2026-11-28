@@ -31,6 +31,21 @@ app() {   # cmd [display]
   am broadcast -n app.dockstation/.CommandReceiver -a app.dockstation.COMMAND \
     --es cmd "$1" ${2:+--ei display "$2"} > /dev/null 2>&1
 }
+display_size() {   # "WxH" of display $1 as Android reports it
+  cmd display get-displays 2>/dev/null | grep "displayId $1," | grep -oE 'real [0-9]+ x [0-9]+' \
+    | head -1 | awk '{print $2"x"$4}'
+}
+x_size() { DISPLAY=:0 xdpyinfo 2>/dev/null | awk '/dimensions:/ {print $2; exit}'; }
+show_linux() {   # display; retry until Linux really fills it (a re-plugged monitor can get the
+                 # old floating window back at its old size if asked too early)
+  local want got
+  for _ in 1 2 3; do
+    app linux "$1"; sleep 3
+    want=$(display_size "$1"); got=$(x_size)
+    [[ -n $want && $want == "$got" ]] && return 0
+    log "Linux is $got on a $want display; asking again"
+  done
+}
 ensure_sshd() {
   pgrep -f "^$PREFIX/bin/sshd( |\$)" > /dev/null || sshd 2>> "$LOG"
 }
@@ -47,7 +62,7 @@ run() {
     if [[ -n $d && $d != "$shown" ]]; then
       log "monitor connected (display $d): starting desktop"
       "$HERE/desktop.sh" start >> "$LOG" 2>&1
-      app linux "$d"
+      show_linux "$d"
       shown=$d
     elif [[ -z $d && -n $shown ]]; then
       log "monitor disconnected: desktop keeps running, wake lock released"
@@ -57,7 +72,8 @@ run() {
     fi
     if read -r -t "$POLL_SECONDS" -u 3 line; then
       case $line in
-        android|linux) log "switch to $line"; [[ -n $shown ]] && app "$line" "$shown" ;;
+        android) log "switch to android"; [[ -n $shown ]] && app android "$shown" ;;
+        linux) log "switch to linux"; [[ -n $shown ]] && show_linux "$shown" ;;
         *) log "ignored command: $line" ;;
       esac
     fi

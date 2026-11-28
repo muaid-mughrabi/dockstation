@@ -198,3 +198,17 @@ Interference fixes:
 
 Tested: Ctrl+Alt+A → Android desktop on the monitor; "Linux Desktop" icon on the monitor →
 Linux full screen (2560x1440). Not yet tested: unplug/replug, reboot.
+
+## 11. Re-plugging and input focus
+
+- **Re-plug came back small (544x974).** On unplug, Android moves the Termux:X11 window to the
+  phone as a floating window; on re-plug the monitor gets a new display id (2 → 3) and the app's
+  "show Linux" request, sent right away, brought that floating window over unchanged. The same
+  request a few seconds later makes it fullscreen. `dockstationd` now checks that the X screen
+  matches the monitor's size and repeats the request (up to 3 times, 3 s apart).
+- **Input focus.** Android 15 (no root) gives keyboard and mouse to one display at a time;
+  touching the phone moves focus there (`mTopFocusedDisplayId=0`). The app's quick-settings
+  tile **Desktop** (and the **Linux Desktop** icon) bring Termux:X11 to the front on the monitor,
+  which moves focus back. Termux:X11 re-takes the mouse (pointer capture) on the first click on
+  the monitor. Tile added with `adb shell cmd statusbar add-tile app.dockstation/.DesktopTileService`
+  (or by hand: edit the quick-settings panel).
