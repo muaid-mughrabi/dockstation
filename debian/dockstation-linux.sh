@@ -29,6 +29,8 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get install -y --no-install-recommends python3 python3-xlib >/dev/null
 # Sound: panel icon to pick the output (Android output / Phone speaker) and volume; full mixer.
 apt-get install -y --no-install-recommends xfce4-pulseaudio-plugin pavucontrol >/dev/null
+# playerctl: dockstationd pauses media players (Brave, video players) when the monitor is unplugged.
+apt-get install -y --no-install-recommends playerctl >/dev/null
 cat > /usr/local/bin/dockstation-input <<'PY'
 #!/usr/bin/env python3
 """Inject keyboard/mouse events from the Dockstation app into the X display.

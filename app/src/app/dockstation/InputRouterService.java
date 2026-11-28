@@ -113,7 +113,10 @@ public final class InputRouterService extends AccessibilityService {
 
         @Override
         public void onDisplayAdded(int displayId) {
-            if (displayId == Screens.externalDisplay(s)) s.scheduleMouseFix();
+            if (displayId == Screens.externalDisplay(s)) {
+                s.scheduleMouseFix();
+                if (s.audio != null) s.audio.kick();   // phone-speaker player may be stuck
+            }
         }
 
         @Override

@@ -356,3 +356,15 @@ and catches any runtime error in the player thread instead of letting it die.
 
 `connect.sh` now also uses adb's own mDNS connection (`adb-…._adb-tls-connect._tcp`) when that is
 the only one — the advertised IP:port can be stale after Wireless debugging is re-enabled.
+
+### Re-plugging, round 2 (app 0.12) and pausing media on unplug
+
+0.11 still ended `not-connected` after a re-plug, without a crash. Likely the player thread hung
+releasing the old AudioTrack while Android re-routed audio (it marked itself disconnected before
+releasing). App 0.12: when a monitor is connected and the player is not connected, a fresh player
+thread is started and the old one abandoned (generation counter); the status reply now shows the
+player's stage, attempts and last error (`phoneSpeaker=playing,stage=pump(4s),attempts=1,…`).
+
+Unplugging now pauses media like unplugging headphones: dockstationd runs
+`playerctl --all-players pause` in the session (MPRIS; Brave is `brave.instanceN`). `playerctl` is
+installed by `debian/dockstation-linux.sh`.

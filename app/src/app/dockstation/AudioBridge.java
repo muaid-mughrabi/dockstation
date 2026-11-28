@@ -27,62 +27,108 @@ final class AudioBridge {
     private static final int RATE = 48000;
     private static final long PAUSE_AFTER_SILENCE_MS = 2000;
 
-    private final Thread thread;
+    private final Context context;
+    private Thread thread;
+    private volatile int generation;   // a Loop stops as soon as it is not the current one
     private volatile boolean running = true;
     volatile boolean connected;
     volatile boolean playing;
+    volatile String stage = "starting";   // for "status": where the player is
+    volatile String lastError = "-";
+    volatile int attempts;
+    volatile long stageSince = System.currentTimeMillis();
 
     AudioBridge(Context context) {
-        thread = new Thread(new Loop(this, context.getApplicationContext()), "dockstation-audio");
+        this.context = context.getApplicationContext();
+        restart();
+    }
+
+    /** Start a fresh player thread; an old one (possibly stuck in Android audio calls) is abandoned. */
+    synchronized void restart() {
+        int gen = ++generation;
+        connected = false;
+        playing = false;
+        thread = new Thread(new Loop(this, context, gen), "dockstation-audio-" + gen);
         thread.setDaemon(true);
         thread.start();
     }
 
+    /** After a monitor (re)connects: if the player is not connected, start a fresh one. */
+    void kick() {
+        if (!connected) restart();
+    }
+
     void stop() {
         running = false;
-        thread.interrupt();
+        if (thread != null) thread.interrupt();
     }
 
     String status() {
-        return connected ? (playing ? "playing" : "idle") : "not-connected";
+        return (connected ? (playing ? "playing" : "idle") : "not-connected")
+                + ",stage=" + stage + "(" + (System.currentTimeMillis() - stageSince) / 1000 + "s)"
+                + ",attempts=" + attempts + ",gen=" + generation + ",error=" + lastError;
+    }
+
+    private void stage(String s) {
+        stage = s;
+        stageSince = System.currentTimeMillis();
     }
 
     private static final class Loop implements Runnable {
         private final AudioBridge b;
         private final Context c;
+        private final int gen;
 
-        Loop(AudioBridge b, Context c) {
+        Loop(AudioBridge b, Context c, int gen) {
             this.b = b;
             this.c = c;
+            this.gen = gen;
+        }
+
+        private boolean current() {
+            return b.running && b.generation == gen;
         }
 
         @Override
         public void run() {
-            while (b.running) {
+            while (current()) {
                 Socket s = new Socket();
                 AudioTrack track = null;
                 try {
+                    b.attempts++;
+                    b.stage("connect");
                     s.connect(new InetSocketAddress("127.0.0.1", PORT), 1000);
                     s.setSoTimeout(500);
-                    b.connected = true;
+                    b.stage("new-track");
                     track = newTrack(c);
+                    if (!current()) return;
+                    b.connected = true;
+                    b.stage("pump");
                     pump(s.getInputStream(), track);
                 } catch (IOException e) {
                     // receiver not running (desktop stopped) or the track died: try again later
+                    b.lastError = e.getClass().getSimpleName();
                 } catch (RuntimeException e) {
                     // Android audio errors (e.g. while the monitor is unplugged/re-plugged) must not
                     // kill this thread — an uncaught exception crashes the app and Android then
                     // switches its accessibility service off.
+                    b.lastError = e.getClass().getSimpleName();
                     Log.w(Screens.TAG, "phone speaker: " + e);
                 } finally {
-                    b.connected = false;
-                    b.playing = false;
-                    if (track != null) track.release();
+                    if (current()) {
+                        b.connected = false;
+                        b.playing = false;
+                    }
+                    b.stage("close-socket");
                     try {
                         s.close();
                     } catch (IOException ignored) {
                     }
+                    b.stage("release-track");
+                    if (track != null) track.release();
                 }
+                if (!current()) return;
+                b.stage("wait");
                 sleep(3000);
             }
         }
@@ -90,7 +136,7 @@ final class AudioBridge {
         private void pump(InputStream in, AudioTrack track) throws IOException {
             byte[] buf = new byte[RATE / 50 * 4];   // 20 ms of s16le stereo
             long lastSound = 0;
-            while (b.running) {
+            while (current()) {
                 int n;
                 try {
                     n = in.read(buf);

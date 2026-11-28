@@ -79,7 +79,9 @@ run() {
       show_linux "$d"
       shown=$d
     elif [[ -z $d && -n $shown ]]; then
-      log "monitor disconnected: desktop keeps running, wake lock released"
+      log "monitor disconnected: media paused, desktop keeps running, wake lock released"
+      # Like unplugging headphones: pause whatever plays (MPRIS; Brave, video players).
+      timeout 15 "$HERE/in-session.sh" "playerctl --all-players pause" > /dev/null 2>&1 || true
       termux-wake-unlock 2>/dev/null
       app home
       shown=""
