@@ -6,7 +6,12 @@ termux-x11-preference \
   fullscreen:true \
   hideCutout:true \
   displayResolutionMode:native \
-  showAdditionalKbd:false
+  showAdditionalKbd:false \
+  pointerCapture:true
 # fullscreen + hideCutout   -> X gets the whole monitor (2560x1440), no Android bars
 # displayResolutionMode     -> native: X resolution follows the monitor, no scaling blur
 # showAdditionalKbd:false   -> hide the touch key bar (ESC/CTRL/...); a real keyboard is used
+# pointerCapture:true       -> the app owns the mouse, so Android never sees the pointer hit a
+#                              screen edge; otherwise its navigation bar (bottom) and window
+#                              caption (top) pop up over the panels, and clicking them leaves
+#                              the Linux desktop
