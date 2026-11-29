@@ -19,6 +19,7 @@ public final class CommandReceiver extends BroadcastReceiver {
             Prefs.setToken(c, token);   // shared secret for the keyboard/mouse receiver in Linux
             InputRouterService.refresh();
         }
+        Screens.ensureInputService(c);   // dockstationd calls on every monitor connection
         String cmd = intent.getStringExtra("cmd");
         int display = intent.getIntExtra("display", Screens.externalDisplay(c));
         Log.i(Screens.TAG, "command " + cmd + " display " + display);

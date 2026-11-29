@@ -18,6 +18,7 @@ public final class BootReceiver extends BroadcastReceiver {
             return;
         }
         Context app = c.getApplicationContext();
+        Screens.ensureInputService(app);
         Screens.openTermux(app);
         new Handler(Looper.getMainLooper()).postDelayed(new GoHome(app, goAsync()), 4000);
     }

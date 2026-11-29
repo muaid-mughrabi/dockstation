@@ -3,8 +3,8 @@
      (open an activity on a chosen display), on request of dockstationd in Termux. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.dockstation"
-    android:versionCode="15"
-    android:versionName="0.15">
+    android:versionCode="16"
+    android:versionName="0.16">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Only for local connections (127.0.0.1): dockstation-input, and Linux's phone-speaker audio. -->
@@ -12,6 +12,9 @@
     <!-- "Display over other apps": lets the app open screens from the background
          (when the monitor is plugged in), which Android otherwise blocks. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Granted over adb (install-app.sh), never asked for: only to put the app's own accessibility
+         service back after Android removed it (it does when an app is force-stopped). -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
 
     <queries>
         <package android:name="com.termux" />

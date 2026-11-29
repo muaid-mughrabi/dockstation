@@ -167,7 +167,7 @@ Wireless debugging must stay on for the stream (Android may turn it off on anoth
 | Termux (and Linux) gone some minutes after the screen locked; `exit-info` says FORCE STOP from system | RedMagic/ZTE "Apps AI-control": Settings › Battery › Apps AI-control › Termux, Termux:X11, Dockstation › all three = Allowed (UI only) |
 | Picture for a moment, then black / "no signal"; display id grows every minute in `dockstationd.log` | The USB-C HDMI dongle drops the link (seen with one dongle, not another): try another dongle or cable |
 | Picture frozen, only the pointer moves | Viewer lost the X server after a restart → `adb shell am force-stop com.termux.x11`, then `am broadcast … --es cmd linux` |
-| Mouse on the phone after plugging in | App ≥ 0.14 takes it over automatically (status `mouse=taken`); needs `hidden_api_policy=1` from `settings.sh apply` (status `mouse=unsupported` without) |
+| Mouse on the phone after plugging in | App ≥ 0.14 takes it over automatically (status `mouse=taken`); needs `hidden_api_policy=1` from `settings.sh apply` (status `mouse=unsupported` without). Status `service=not-running`: Android dropped the accessibility service after a force stop; app ≥ 0.16 restores it itself (needs `install-app.sh`'s grant), else `settings.sh apply` |
 | App's accessibility service off after an update | Run `android/install-app.sh` (re-applies it) |
 | XFCE panel empty, settings don't apply | D-Bus under proot → fixed by `debian/provision.sh` (re-run `install-desktop.sh`) |
 | XFCE never finishes starting | OpenGL DRI3 hang → `LIBGL_DRI3_DISABLE=1` (set by `provision.sh`) |

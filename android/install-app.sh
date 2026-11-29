@@ -44,6 +44,8 @@ if ! adb -s "$SERIAL" install -r "$tmp/dockstation.apk"; then
   exit 1
 fi
 s appops set app.dockstation SYSTEM_ALERT_WINDOW allow
+# Lets the app put its accessibility service back after a force stop (battery cleaners).
+s pm grant app.dockstation android.permission.WRITE_SECURE_SETTINGS
 s am start -n app.dockstation/.LinuxActivity > /dev/null   # leave Android's "stopped" state
 ./settings.sh apply | grep -E 'accessibility|battery'
 sleep 3

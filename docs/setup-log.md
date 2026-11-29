@@ -488,3 +488,13 @@ the author's case) means Linux must keep running with the screen off and nothing
   RedMagic's "Apps AI-control" cleans up apps on "System control". Fix: Settings › Battery › Apps
   AI-control › Termux, Termux:X11 and Dockstation › Auto-start, Secondary launch and Background
   running = Allowed (the power-manager screens are not exported, so this is done in the UI).
+
+## 24. The mouse on the phone again: Android dropped the accessibility service (app 0.16)
+
+With a monitor connected the mouse moved on the phone again; the app reported
+`service=not-running mouse=off`, and `enabled_accessibility_services` only listed Termux:X11.
+Android removes an app's accessibility service from that list when the app is force-stopped, and
+RedMagic's battery cleanup force-stopped the app several times (`exit-info`: FORCE STOP from
+system). App 0.16 gets `WRITE_SECURE_SETTINGS` (granted by `install-app.sh` with `pm grant`, never
+asked for) and puts its own service back whenever dockstationd contacts it (every monitor
+connection) and after boot. Tested by removing it by hand: back after the next broadcast.

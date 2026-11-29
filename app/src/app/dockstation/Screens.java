@@ -4,10 +4,12 @@ import android.app.ActivityOptions;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Display;
@@ -80,6 +82,34 @@ final class Screens {
         i.setComponent(new ComponentName(r.activityInfo.packageName, r.activityInfo.name))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         start(c, i, displayId, false);
+    }
+
+    /**
+     * Put the app's accessibility service (keyboard forwarding, mouse takeover) back on Android's
+     * list if it is missing. Android removes an app's accessibility service when the app is
+     * force-stopped, which some phones' battery cleaners do on their own (RedMagic/ZTE). Needs
+     * WRITE_SECURE_SETTINGS, granted once over adb by android/install-app.sh; without it, nothing.
+     */
+    static void ensureInputService(Context c) {
+        if (c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        ComponentName me = new ComponentName(c, InputRouterService.class);
+        android.content.ContentResolver r = c.getContentResolver();
+        String list = Settings.Secure.getString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        if (list != null) {
+            for (String entry : list.split(":")) {
+                if (me.equals(ComponentName.unflattenFromString(entry))) return;
+            }
+        }
+        String updated = list == null || list.isEmpty() ? me.flattenToString() : list + ":" + me.flattenToString();
+        try {
+            Settings.Secure.putString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, updated);
+            Settings.Secure.putInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+            Log.i(TAG, "input service was switched off (app force-stopped?): switched it on again");
+        } catch (SecurityException e) {
+            Log.w(TAG, "cannot re-enable the input service: " + e);
+        }
     }
 
     /** Go to the phone's home screen. */
