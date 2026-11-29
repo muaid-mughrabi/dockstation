@@ -517,6 +517,7 @@ Brave already open the window opened in the running instance, but from a cold st
 puts a small script in its place that adds the flags, so every way of starting Brave gets them.
 Tested: a cold start through Brave's own wrapper runs with `--no-sandbox`.
 Ctrl+Alt+P reads the address bar, which app windows (`WM_CLASS crx_…`) do not have; it now says so
-(use ⋮ › Open in Brave). Reading the page address from Brave's MPRIS metadata does not work: Brave
-under proot registers no MPRIS player, even with the session's D-Bus address (so the pause on unplug
-and the position for mpv rely on that too and are best-effort).
+(use ⋮ › Open in Brave). Reading the page address from Brave's MPRIS metadata instead was not
+possible to verify: a temporary Brave profile started with the session's D-Bus address showed no
+MPRIS player for a local test video (the pause on unplug, which also uses MPRIS, did work with the
+normal profile earlier).
