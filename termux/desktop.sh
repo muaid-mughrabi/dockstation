@@ -63,6 +63,12 @@ case "${1:-status}" in
     if session_running; then
       echo "XFCE already running (pid $(cat "$SESSION_PID"))"
     else
+      # Browsers lock their profile with "<hostname>-<pid>". When Termux is killed the lock stays,
+      # and after a hostname change Chromium-based browsers think the profile is open on another
+      # computer. A fresh session has no browser running yet, so stale locks can go.
+      if ! pgrep -f '^/opt/brave.com/|/chrom(e|ium)( |$)' > /dev/null; then
+        rm -f "$PREFIX/var/lib/proot-distro/containers/debian/rootfs/home/$LINUX_USER/.config/"{BraveSoftware/Brave-Browser,chromium,google-chrome}/Singleton{Lock,Socket,Cookie}
+      fi
       setsid proot-distro login --isolated --shared-tmp --user "$LINUX_USER" $(hostname_opt) \
         -e DISPLAY=:0 -e PULSE_SERVER=tcp:127.0.0.1 -e NO_AT_BRIDGE=1 -e LIBGL_DRI3_DISABLE=1 \
         debian -- dbus-launch --exit-with-session startxfce4 > "$STATE/xfce.log" 2>&1 < /dev/null &

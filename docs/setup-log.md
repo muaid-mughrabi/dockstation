@@ -498,3 +498,11 @@ RedMagic's battery cleanup force-stopped the app several times (`exit-info`: FOR
 system). App 0.16 gets `WRITE_SECURE_SETTINGS` (granted by `install-app.sh` with `pm grant`, never
 asked for) and puts its own service back whenever dockstationd contacts it (every monitor
 connection) and after boot. Tested by removing it by hand: back after the next broadcast.
+
+## 25. Brave: "profile appears to be in use by another computer" after the hostname change
+
+Chromium locks its profile with a symlink `SingletonLock -> <hostname>-<pid>`. Termux had been
+killed with Brave open, leaving `localhost-27145`; with Linux now called differently, Brave took the
+stale lock for one held by another computer and refused to start. Fix: remove `Singleton{Lock,
+Socket,Cookie}` while no Brave runs. `desktop.sh start` now does that when it starts a fresh XFCE
+session (no browser can be running then).
