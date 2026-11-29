@@ -21,12 +21,14 @@ import android.widget.TextView;
 
 /**
  * Full-screen picture of the phone's Linux desktop. Keyboard and mouse plugged into the TV go to
- * Linux: keys by their scancode (exactly like a keyboard on the phone's monitor), the mouse
- * through pointer capture (the TV hides its own arrow; Linux's pointer is in the picture).
+ * Linux: keys by their scancode (exactly like a keyboard on the phone's monitor). The mouse:
+ * the TV draws its own pointer (it moves without any network delay) and sends its position;
+ * Linux's pointer is hidden in the picture. With "--es pointer capture" the TV instead captures
+ * the mouse and Linux's pointer (in the picture, delayed) is used.
  *
  * The TV remote's Back button leaves. First setup (from a computer, android/install-tv.sh):
  *   am start -n app.dockstation.tv/.ScreenActivity --es key KEY [--es host PHONE_IP]
- *            [--ei width 1920 --ei height 1080]
+ *            [--ei width 1920 --ei height 1080] [--es pointer local|capture]
  */
 public final class ScreenActivity extends Activity {
     static final String PREFS = "screen";
@@ -36,12 +38,15 @@ public final class ScreenActivity extends Activity {
     private TextView status;
     private Link link;
     private int lastButtons;
+    private boolean localPointer = true;
     private float restX, restY;
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // Ask the TV for its low-latency ("game") picture mode: no motion smoothing etc.
+        getWindow().setPreferMinimalPostProcessing(true);
         remember(getIntent());
 
         FrameLayout root = new FrameLayout(this);
@@ -80,13 +85,15 @@ public final class ScreenActivity extends Activity {
         if (intent.hasExtra("host")) e.putString("host", intent.getStringExtra("host"));
         if (intent.hasExtra("width")) e.putInt("width", intent.getIntExtra("width", 1920));
         if (intent.hasExtra("height")) e.putInt("height", intent.getIntExtra("height", 1080));
+        if (intent.hasExtra("pointer")) e.putString("pointer", intent.getStringExtra("pointer"));
         e.apply();
     }
 
     void startLink(Surface s) {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        localPointer = !"capture".equals(p.getString("pointer", "local"));
         link = new Link(this, s, p.getString("key", ""), p.getString("host", ""),
-                p.getInt("width", 1920), p.getInt("height", 1080));
+                p.getInt("width", 1920), p.getInt("height", 1080), localPointer);
         link.start();
     }
 
@@ -109,7 +116,7 @@ public final class ScreenActivity extends Activity {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
             surface.requestFocus();
-            surface.requestPointerCapture();
+            if (!localPointer) surface.requestPointerCapture();
         }
     }
 
@@ -145,27 +152,27 @@ public final class ScreenActivity extends Activity {
 
     @Override
     public boolean onGenericMotionEvent(MotionEvent e) {
-        // Only without pointer capture (if the TV refused it): absolute position.
+        // TV's own pointer (or no capture granted): hover, wheel, button changes; absolute position.
         if (e.isFromSource(InputDevice.SOURCE_MOUSE) && mouse(e, false)) return true;
         return super.onGenericMotionEvent(e);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        // A mouse with a button held arrives as touch events (drag). Consuming the event also
+        // stops Android from turning a right click into "Back".
+        if (e.isFromSource(InputDevice.SOURCE_MOUSE) && mouse(e, false)) return true;
+        return super.dispatchTouchEvent(e);
     }
 
     boolean mouse(MotionEvent e, boolean relative) {
         Link l = link;
         if (l == null || !l.streaming()) return false;
-        int buttons = e.getButtonState();
-        int changed = buttons ^ lastButtons;
-        lastButtons = buttons;
-        button(l, changed, buttons, MotionEvent.BUTTON_PRIMARY, 1);
-        button(l, changed, buttons, MotionEvent.BUTTON_TERTIARY, 2);
-        button(l, changed, buttons, MotionEvent.BUTTON_SECONDARY, 3);
-        button(l, changed, buttons, MotionEvent.BUTTON_BACK, 8);
-        button(l, changed, buttons, MotionEvent.BUTTON_FORWARD, 9);
         int action = e.getActionMasked();
-        if (action == MotionEvent.ACTION_SCROLL) {
-            clicks(l, e.getAxisValue(MotionEvent.AXIS_VSCROLL), 4, 5);
-            clicks(l, e.getAxisValue(MotionEvent.AXIS_HSCROLL), 7, 6);
-        } else if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_HOVER_MOVE) {
+        // Position first, so that a click lands where the pointer is.
+        if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_HOVER_MOVE
+                || action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP
+                || action == MotionEvent.ACTION_BUTTON_PRESS || action == MotionEvent.ACTION_BUTTON_RELEASE) {
             if (relative) {
                 float dx = e.getX(), dy = e.getY();
                 for (int i = 0; i < e.getHistorySize(); i++) {
@@ -183,6 +190,18 @@ public final class ScreenActivity extends Activity {
                 int y = (int) (e.getY() * l.height() / surface.getHeight());
                 l.send("a " + Math.max(0, x) + " " + Math.max(0, y));
             }
+        }
+        int buttons = e.getButtonState();
+        int changed = buttons ^ lastButtons;
+        lastButtons = buttons;
+        button(l, changed, buttons, MotionEvent.BUTTON_PRIMARY, 1);
+        button(l, changed, buttons, MotionEvent.BUTTON_TERTIARY, 2);
+        button(l, changed, buttons, MotionEvent.BUTTON_SECONDARY, 3);
+        button(l, changed, buttons, MotionEvent.BUTTON_BACK, 8);
+        button(l, changed, buttons, MotionEvent.BUTTON_FORWARD, 9);
+        if (action == MotionEvent.ACTION_SCROLL) {
+            clicks(l, e.getAxisValue(MotionEvent.AXIS_VSCROLL), 4, 5);
+            clicks(l, e.getAxisValue(MotionEvent.AXIS_HSCROLL), 7, 6);
         }
         return true;
     }

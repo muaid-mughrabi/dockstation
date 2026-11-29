@@ -18,12 +18,14 @@ Network (home Wi-Fi):
   UDP 47820  discovery: "dockstation?" -> "dockstation <phone model>".
 
 TV -> phone: text lines. First "hello <key> <width> <height> <dpi>", then input events in the
-dockstation-input format (m dx dy | a x y | b button 0/1 | k keycode 0/1).
+dockstation-input format (m dx dy | a x y | b button 0/1 | k keycode 0/1 | c 0/1 pointer hidden),
+"p <n>" (latency probe, answered with P), "s <text>" (TV statistics, logged).
 Phone -> TV: first a line "ok" (or "no"), then messages [type u8][length u32][payload]:
   C  stream ('v'/'a') u8, scrcpy codec id u32      S  video size: width u32, height u32
   V  video packet: flags u8 (1 config, 2 key frame), pts u64, data
   A  audio packet: same layout (raw: 16-bit little-endian stereo PCM at 48 kHz)
   I  status text for the TV to show (UTF-8)
+  P  answer to "p <n>": the same <n> (UTF-8)
 
   stream.py run     serve (started by dockstationd)
   stream.py key     print the key for the TV app
@@ -57,7 +59,10 @@ TOKEN_FILE = os.path.join(STATE, "input.token")
 DISPLAY_FILE = os.path.join(STATE, "stream.display")
 FIFO = os.path.join(PREFIX, "tmp", "dockstation.cmd")
 VIDEO_BIT_RATE = 16_000_000
-EVENT = re.compile(r"(m -?\d{1,4} -?\d{1,4}|a \d{1,5} \d{1,5}|b \d{1,2} [01]|k \d{1,3} [01])")
+# Encoder: output each frame at once (KEY_LATENCY=1; and Qualcomm's own low-latency switch).
+VIDEO_CODEC_OPTIONS = os.environ.get("DOCKSTATION_CODEC_OPTIONS",
+                                     "latency=1,vendor.qti-ext-enc-low-latency.enable=1")
+EVENT = re.compile(r"(m -?\d{1,4} -?\d{1,4}|a \d{1,5} \d{1,5}|b \d{1,2} [01]|k \d{1,3} [01]|c [01])")
 
 
 class Problem(Exception):
@@ -254,7 +259,13 @@ class Session:
                 Session.current = self
             self.start(w - w % 8, h - h % 8, dpi)
             for raw in f:   # input events from the TV, until it disconnects
-                self.forward(raw.decode(errors="replace").strip())
+                line = raw.decode(errors="replace").strip()
+                if line.startswith("p "):
+                    self.send(b"P", line[2:40].encode())
+                elif line.startswith("s "):
+                    log(f"[{self.addr[0]}] TV: {line[2:200]}")
+                else:
+                    self.forward(line)
         except Problem as e:
             self.info(str(e))
             time.sleep(1)
@@ -273,6 +284,7 @@ class Session:
             f"scid={scid:08x}", "log_level=info", "tunnel_forward=true", "control=false",
             "send_device_meta=false", f"new_display={w}x{h}/{dpi}",
             "video_codec=h264", f"video_bit_rate={VIDEO_BIT_RATE}", "max_fps=60",
+            *([f"video_codec_options={VIDEO_CODEC_OPTIONS}"] if VIDEO_CODEC_OPTIONS else []),
             "audio=true", "audio_codec=raw", "audio_dup=false",
         ]
         cmd = (f"CLASSPATH={SERVER_DEVICE} app_process / com.genymobile.scrcpy.Server {SCRCPY} "
@@ -326,6 +338,8 @@ class Session:
 
     def pump(self, sock, kind):
         """scrcpy packets -> TV messages."""
+        frames = size_sum = 0
+        since = time.time()
         try:
             while True:
                 head = recv_exact(sock, 12)
@@ -337,6 +351,15 @@ class Session:
                 data = recv_exact(sock, size)
                 flags = (1 if pts >> 62 & 1 else 0) | (2 if pts >> 61 & 1 else 0)
                 self.send(kind, struct.pack(">BQ", flags, pts & ((1 << 61) - 1)) + data)
+                if kind == b"V":
+                    frames += 1
+                    size_sum += size
+                    if time.time() - since >= 10:
+                        secs = time.time() - since
+                        log(f"[{self.addr[0]}] phone: encoder {frames / secs:.0f} fps, "
+                            f"{size_sum * 8 / secs / 1e6:.1f} Mbit/s")
+                        frames = size_sum = 0
+                        since = time.time()
         except (OSError, EOFError):
             pass
         finally:

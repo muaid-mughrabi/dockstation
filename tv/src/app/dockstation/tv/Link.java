@@ -4,6 +4,7 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
 import android.util.Log;
 import android.view.Surface;
@@ -47,8 +48,12 @@ final class Link extends Thread {
     private AudioTrack audio;
     private String videoMime;
     private volatile int width, height;
+    private final boolean localPointer;
+    private long statsSince, pingSent;
+    private int rttMs = -1;
 
-    Link(ScreenActivity activity, Surface surface, String key, String host, int width, int height) {
+    Link(ScreenActivity activity, Surface surface, String key, String host, int width, int height,
+         boolean localPointer) {
         super("dockstation-link");
         this.activity = activity;
         this.surface = surface;
@@ -58,6 +63,7 @@ final class Link extends Thread {
         this.wantHeight = height;
         this.width = width;
         this.height = height;
+        this.localPointer = localPointer;
     }
 
     boolean streaming() {
@@ -215,7 +221,12 @@ final class Link extends Thread {
                     height = in.readInt();
                     if (video != null) video.release();
                     video = new Video(videoMime, width, height, surface, this);
-                    streaming = true;
+                    if (!streaming) {
+                        streaming = true;
+                        if (localPointer) send("c 0");   // the TV draws the pointer: hide Linux's
+                        send("s decoder " + video.describe());
+                        statsSince = System.nanoTime();
+                    }
                     break;
                 }
                 case 'V':
@@ -228,10 +239,29 @@ final class Link extends Thread {
                     else if (type == 'A' && audio != null) audio.write(data, 0, data.length, AudioTrack.WRITE_NON_BLOCKING);
                     break;
                 }
+                case 'P': {
+                    in.skipBytes(len);
+                    if (pingSent != 0) rttMs = (int) ((System.nanoTime() - pingSent) / 1_000_000);
+                    pingSent = 0;
+                    break;
+                }
                 default:
                     in.skipBytes(len);
             }
+            stats();
         }
+    }
+
+    /** Every 10 s: frames shown per second and the network round trip, to the phone's log. */
+    private void stats() {
+        long now = System.nanoTime();
+        if (!streaming || video == null || now - statsSince < 10_000_000_000L) return;
+        double secs = (now - statsSince) / 1e9;
+        send(String.format(java.util.Locale.ROOT, "s shown %.0f fps, network round trip %d ms",
+                video.takeFrames() / secs, rttMs));
+        statsSince = now;
+        pingSent = now;
+        send("p 1");
     }
 
     void firstFrame() {
@@ -331,11 +361,14 @@ final class Link extends Thread {
     private static final class Video extends Thread {
         private final MediaCodec codec;
         private final Link link;
+        private final String mime;
         private volatile boolean done;
+        private volatile int frames;
 
         Video(String mime, int width, int height, Surface surface, Link link) throws IOException {
             super("dockstation-video");
             this.link = link;
+            this.mime = mime;
             MediaFormat f = MediaFormat.createVideoFormat(mime, width, height);
             f.setInteger(MediaFormat.KEY_LOW_LATENCY, 1);
             f.setInteger(MediaFormat.KEY_PRIORITY, 0);   // real time
@@ -367,6 +400,7 @@ final class Link extends Thread {
                     int i = codec.dequeueOutputBuffer(info, 100_000);
                     if (i >= 0) {
                         codec.releaseOutputBuffer(i, true);
+                        frames++;
                         if (first) {
                             first = false;
                             link.firstFrame();
@@ -375,6 +409,24 @@ final class Link extends Thread {
                 }
             } catch (IllegalStateException e) {
                 if (!done) Log.w(TAG, "decoder output: " + e);
+            }
+        }
+
+        int takeFrames() {
+            int n = frames;
+            frames = 0;
+            return n;
+        }
+
+        String describe() {
+            try {
+                MediaCodecInfo info = codec.getCodecInfo();
+                boolean low = info.getCapabilitiesForType(mime)
+                        .isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency);
+                return info.getName() + (info.isHardwareAccelerated() ? " (hardware)" : " (software)")
+                        + ", low-latency " + (low ? "supported" : "not supported");
+            } catch (RuntimeException e) {
+                return "? " + e;
             }
         }
 
