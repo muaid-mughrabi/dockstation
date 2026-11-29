@@ -16,6 +16,7 @@ cp "$HERE/yt-bench.py" "$PREFIX/tmp/yt-bench.py"
 in_debian() {
   proot-distro login --isolated --shared-tmp --user "$LINUX_USER" \
     -e DISPLAY=:0 -e LIBGL_DRI3_DISABLE=1 -e NO_AT_BRIDGE=1 -e PULSE_SERVER=tcp:127.0.0.1 \
+    -e YT_BLOCK_CODECS="${YT_BLOCK_CODECS:-}" -e YT_FULLSCREEN="${YT_FULLSCREEN:-}" -e YT_EMBED="${YT_EMBED:-}" \
     debian -- "$@" 2>> "$STATE/bench-stderr.log"
   # (no "2> >(grep ...)" here: proot waits for that filter and the filter waits for proot)
 }

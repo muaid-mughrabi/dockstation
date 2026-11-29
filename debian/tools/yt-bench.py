@@ -2,6 +2,9 @@
 """Play a YouTube video in a running Brave (remote debugging on :9222) and measure playback.
 
 Usage: yt-bench.py <label> [video-id] [seconds] [quality]
+Environment: YT_BLOCK_CODECS="av01,vp09,vp9" makes the page claim those codecs are unsupported
+(like the h264ify extensions), so YouTube picks another format.
+YT_FULLSCREEN=1 puts the video into full-screen mode (as if the person pressed "f").
 Prints one JSON line: frames shown/dropped, playback progress, resolution, CPU used.
 Runs inside Debian (needs python3-websocket). Brave must be started with
 --remote-debugging-port=9222 --remote-allow-origins=* --autoplay-policy=no-user-gesture-required
@@ -22,17 +25,39 @@ def http(path, method="GET"):
     return json.load(urllib.request.urlopen(req, timeout=10))
 
 
+BLOCK = [c for c in os.environ.get("YT_BLOCK_CODECS", "").split(",") if c]
+BLOCK_JS = """(() => { const block = %s;
+  const bad = t => block.some(c => String(t).includes(c));
+  const ms = window.MediaSource && MediaSource.isTypeSupported.bind(MediaSource);
+  if (ms) MediaSource.isTypeSupported = t => !bad(t) && ms(t);
+  const ct = HTMLMediaElement.prototype.canPlayType;
+  HTMLMediaElement.prototype.canPlayType = function (t) { return bad(t) ? '' : ct.call(this, t); };
+})()""" % json.dumps(BLOCK)
+
+
 class Tab:
     def __init__(self, url):
-        t = http(f"/json/new?{url}", method="PUT")
+        t = http("/json/new?about:blank", method="PUT")
         self.ws = websocket.create_connection(t["webSocketDebuggerUrl"], suppress_origin=True, timeout=30)
         self.id = 0
         self.tab_id = t["id"]
+        if BLOCK:
+            self.call("Page.addScriptToEvaluateOnNewDocument", {"source": BLOCK_JS})
+        self.call("Page.navigate", {"url": url})
+
+    def call(self, method, params):
+        self.id += 1
+        self.ws.send(json.dumps({"id": self.id, "method": method, "params": params}))
+        while True:
+            msg = json.loads(self.ws.recv())
+            if msg.get("id") == self.id:
+                return msg.get("result")
 
     def js(self, expr):
         self.id += 1
         self.ws.send(json.dumps({"id": self.id, "method": "Runtime.evaluate",
-                                 "params": {"expression": expr, "returnByValue": True, "awaitPromise": True}}))
+                                 "params": {"expression": expr, "returnByValue": True, "awaitPromise": True,
+                                            "userGesture": True}}))
         while True:
             msg = json.loads(self.ws.recv())
             if msg.get("id") == self.id:
@@ -71,7 +96,9 @@ def wait_for(tab, expr, timeout=60):
     return False
 
 
-tab = Tab(f"https://www.youtube.com/watch?v={VIDEO}")
+# YT_EMBED=1: YouTube's light embed player (as on other sites), filling the window.
+tab = Tab(f"https://www.youtube-nocookie.com/embed/{VIDEO}?autoplay=1&mute=1" if os.environ.get("YT_EMBED")
+          else f"https://www.youtube.com/watch?v={VIDEO}")
 time.sleep(6)
 
 # EU cookie consent: either a separate consent.* page or a dialog on youtube.com itself.
@@ -97,25 +124,38 @@ for _ in range(5):   # a late consent dialog or autoplay block can leave it paus
     tab.js(REJECT)
     tab.js("(() => { const p = document.getElementById('movie_player'); const v = document.querySelector('video'); v.muted = true; if (p && p.playVideo) p.playVideo(); else v.play(); return true; })()")
     time.sleep(3)
+if os.environ.get("YT_FULLSCREEN"):   # YouTube's "f" key, as a real key press (pages may refuse scripted full screen)
+    tab.call("Page.bringToFront", {})
+    for kind in ("keyDown", "keyUp"):
+        tab.call("Input.dispatchKeyEvent", {"type": kind, "key": "f", "code": "KeyF", "text": "f" if kind == "keyDown" else "",
+                                            "windowsVirtualKeyCode": 70, "nativeVirtualKeyCode": 70})
 time.sleep(4)   # let quality switch and buffering settle
 
 sample = """(() => { const v = document.querySelector('video'); const q = v.getVideoPlaybackQuality();
     const p = document.getElementById('movie_player');
     return {t: v.currentTime, total: q.totalVideoFrames, dropped: q.droppedVideoFrames,
-            w: v.videoWidth, h: v.videoHeight, paused: v.paused,
+            w: v.videoWidth, h: v.videoHeight, paused: v.paused, shown: v.clientWidth + 'x' + v.clientHeight,
+            codec: p && p.getStatsForNerds ? (p.getStatsForNerds().codecs || null) : null,
             quality: p && p.getPlaybackQuality ? p.getPlaybackQuality() : null}; })()"""
+# Frames actually presented (requestVideoFrameCallback), comparable across browsers.
+tab.js("""(() => { const v = document.querySelector('video'); window.__shown = 0; window.__count = true;
+    const cb = () => { if (window.__count) window.__shown++; v.requestVideoFrameCallback(cb); };
+    v.requestVideoFrameCallback(cb); return true; })()""")
 a, c0, w0 = tab.js(sample), cpu_seconds(), time.time()
 time.sleep(SECONDS)
 b, c1, w1 = tab.js(sample), cpu_seconds(), time.time()
+presented = tab.js("(() => { window.__count = false; return window.__shown; })()")
 
 wall = w1 - w0
 frames = b["total"] - a["total"]
 dropped = b["dropped"] - a["dropped"]
 print(json.dumps({
     "label": LABEL, "video": f"{b['w']}x{b['h']}", "yt_quality": b["quality"],
+    "codec": b.get("codec"), "on_page": b.get("shown"),
     "seconds": round(wall, 1), "played_seconds": round(b["t"] - a["t"], 1),
     "frames": frames, "dropped": dropped,
     "shown_fps": round((frames - dropped) / wall, 1),
+    "presented_fps": round(presented / wall, 1) if presented is not None else None,
     "dropped_pct": round(100 * dropped / frames, 1) if frames else None,
     "cpu_cores_used": round((c1 - c0) / wall, 2),
 }))
