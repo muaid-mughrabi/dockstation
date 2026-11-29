@@ -27,7 +27,10 @@ public final class CommandReceiver extends BroadcastReceiver {
         }
         switch (cmd) {
             case "linux":
-                if (display >= 0) Screens.showLinux(c, display);
+                if (display >= 0) {
+                    Screens.showLinux(c, display);
+                    InputRouterService.ensureLinux(display);
+                }
                 break;
             case "android":
                 if (display >= 0) Screens.showAndroid(c, display);

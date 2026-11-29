@@ -77,6 +77,50 @@ public final class InputRouterService extends AccessibilityService implements Mo
     private int mouseFixes;   // for "status"
     private final Runnable mouseFix = new MouseFix(this);
 
+    // ---- Linux really in front after "linux"? ----
+
+    private final Runnable linuxCheck = new LinuxCheck(this);
+    private int linuxDisplay = -1, linuxTries, linuxRetries;
+
+    /**
+     * Shortly after Linux was asked onto the monitor, check that it really is in front there and
+     * ask again if not. Right after a monitor (re)connects, Android sometimes leaves its own
+     * launcher in front; dockstationd's size check cannot see that when Linux already has the
+     * monitor's size. Not for the TV stream's virtual screen (not an external display).
+     */
+    static void ensureLinux(int display) {
+        InputRouterService s = Holder.instance;
+        if (s == null) return;
+        s.linuxDisplay = display;
+        s.linuxTries = 0;
+        s.main.removeCallbacks(s.linuxCheck);
+        s.main.postDelayed(s.linuxCheck, 2500);
+    }
+
+    private static final class LinuxCheck implements Runnable {
+        private final InputRouterService s;
+
+        LinuxCheck(InputRouterService s) {
+            this.s = s;
+        }
+
+        @Override
+        public void run() {
+            s.check.run();   // refresh lastFront now
+            int monitor = Screens.externalDisplay(s);
+            if (monitor < 0 || monitor != s.linuxDisplay || TERMUX_X11.equals(s.lastFront)) return;
+            if (++s.linuxTries > 3) {
+                Log.w(Screens.TAG, "Linux still not in front on display " + monitor + ": giving up");
+                return;
+            }
+            s.linuxRetries++;
+            Log.i(Screens.TAG, "Linux not in front on display " + monitor + " (" + s.lastFront
+                    + "): showing it again");
+            Screens.showLinux(s, monitor);
+            s.main.postDelayed(this, 2500);
+        }
+    }
+
     /**
      * Android gives a newly connected mouse to whichever screen has focus. The keyboard and mouse
      * usually hang off the monitor's USB hub, so after plugging in they appear a moment after the
@@ -180,6 +224,7 @@ public final class InputRouterService extends AccessibilityService implements Mo
     public void onDestroy() {
         main.removeCallbacks(check);
         main.removeCallbacks(mouseFix);
+        main.removeCallbacks(linuxCheck);
         if (devices != null) {
             getSystemService(InputManager.class).unregisterInputDeviceListener(devices);
             getSystemService(DisplayManager.class).unregisterDisplayListener(devices);
@@ -200,6 +245,7 @@ public final class InputRouterService extends AccessibilityService implements Mo
                 + " lastFront=" + (s != null ? s.lastFront : null)
                 + " sent=" + (s != null && s.link != null ? s.link.sent() : 0)
                 + " mouseFixes=" + (s != null ? s.mouseFixes : 0)
+                + " linuxRetries=" + (s != null ? s.linuxRetries : 0)
                 + " phoneSpeaker=" + (s != null && s.audio != null ? s.audio.status() : "off")
                 + " mouse=" + (s != null && s.mouse != null ? s.mouse.status() : "off");
     }
