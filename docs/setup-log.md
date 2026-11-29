@@ -506,3 +506,17 @@ killed with Brave open, leaving `localhost-27145`; with Linux now called differe
 stale lock for one held by another computer and refused to start. Fix: remove `Singleton{Lock,
 Socket,Cookie}` while no Brave runs. `desktop.sh start` now does that when it starts a fresh XFCE
 session (no browser can be running then).
+
+## 26. "Install YouTube" app windows: no proot flags, no address bar
+
+Brave offers to install sites as apps. The shortcut it creates runs
+`/opt/brave.com/brave/brave-browser --app-id=…`, bypassing `/usr/local/bin/brave` and its flags; with
+Brave already open the window opened in the running instance, but from a cold start Brave failed
+(no `--no-sandbox` under proot). `debian/apps/brave.sh` now diverts the real binary
+(`dpkg-divert … /opt/brave.com/brave/brave.real`; Brave's wrapper calls `"$HERE/brave" "$@"`) and
+puts a small script in its place that adds the flags, so every way of starting Brave gets them.
+Tested: a cold start through Brave's own wrapper runs with `--no-sandbox`.
+Ctrl+Alt+P reads the address bar, which app windows (`WM_CLASS crx_…`) do not have; it now says so
+(use ⋮ › Open in Brave). Reading the page address from Brave's MPRIS metadata does not work: Brave
+under proot registers no MPRIS player, even with the session's D-Bus address (so the pause on unplug
+and the position for mpv rely on that too and are best-effort).

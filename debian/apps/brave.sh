@@ -27,10 +27,24 @@ echo "== proot launcher"
 # --test-type             hides the "unsupported --no-sandbox" warning bar
 # --disable-dev-shm-usage Android has no /dev/shm
 # --password-store=basic  no system keyring here; Brave encrypts its own store
+# The flags go into the browser binary's place itself, so that every way Brave starts gets them:
+# the menu, app shortcuts Brave creates ("Install YouTube" → Exec=/opt/brave.com/brave/brave-browser
+# without our flags: such an app then failed to start once Brave was closed), links from other
+# programs. dpkg-divert keeps the real binary as brave.real, also across Brave updates.
+if ! dpkg-divert --list /opt/brave.com/brave/brave | grep -q brave.real; then
+  dpkg-divert --add --rename --divert /opt/brave.com/brave/brave.real /opt/brave.com/brave/brave
+fi
+cat > /opt/brave.com/brave/brave <<'SH'
+#!/bin/sh
+# Dockstation (debian/apps/brave.sh): flags proot needs, for every way Brave is started.
+# The real binary is brave.real (dpkg-divert).
+exec "$(dirname "$0")/brave.real" --no-sandbox --test-type --disable-dev-shm-usage \
+  --password-store=basic "$@"
+SH
+chmod 755 /opt/brave.com/brave/brave
 cat > /usr/local/bin/brave <<'SH'
 #!/bin/sh
-exec /usr/bin/brave-browser-stable --no-sandbox --test-type --disable-dev-shm-usage \
-  --password-store=basic "$@"
+exec /usr/bin/brave-browser-stable "$@"   # flags: see /opt/brave.com/brave/brave
 SH
 chmod 755 /usr/local/bin/brave
 

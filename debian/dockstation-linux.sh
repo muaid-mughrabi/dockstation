@@ -53,7 +53,13 @@ set -u
 win=$(xdotool getactivewindow 2>/dev/null) || exit 0
 class=$(xprop -id "$win" WM_CLASS 2>/dev/null | tr 'A-Z' 'a-z')
 case "$class" in *brave*|*chrom*|*firefox*|*epiphany*|*falkon*) ;;
-  *) notify-send -i video-x-generic "Play in video player" "Bring the browser tab with the video to the front first."; exit 0 ;;
+  *) notify-send -i dialog-information "Video player: no browser in front" \
+       "Bring the browser tab with the video to the front, then press Ctrl+Alt+P."; exit 0 ;;
+esac
+case "$class" in
+  *crx_*) notify-send -i dialog-information "Video player: app window" \
+            "Installed web apps (e.g. YouTube) have no address bar. Use ⋮ › Open in Brave, then press Ctrl+Alt+P in the tab."
+          exit 0 ;;
 esac
 saved=$(xclip -o -selection clipboard 2>/dev/null)
 printf '' | xclip -selection clipboard
@@ -64,7 +70,7 @@ url=$(xclip -o -selection clipboard 2>/dev/null)
 printf '%s' "$saved" | xclip -selection clipboard   # give the clipboard back
 case "$url" in
   http://*|https://*) ;;
-  *) notify-send -i video-x-generic "Play in video player" "Could not read the tab's address."; exit 0 ;;
+  *) notify-send -i dialog-warning "Video player: no address" "Could not read the tab's address. Click into the page and try again."; exit 0 ;;
 esac
 player=$(playerctl -l 2>/dev/null | grep -iE 'brave|chrom|firefox|epiphany|falkon' | head -1)
 pos=0
@@ -72,7 +78,7 @@ if [ -n "$player" ]; then
   pos=$(playerctl -p "$player" position 2>/dev/null | cut -d. -f1)
   playerctl -p "$player" pause 2>/dev/null
 fi
-notify-send -i video-x-generic "Play in video player" "Opening the video..."
+notify-send -i video-x-generic "Opening in the video player" "$url"
 dockstation play "$url" "${pos:-0}"
 SH
 chmod 755 /usr/local/bin/dockstation-play-tab
