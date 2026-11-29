@@ -98,6 +98,26 @@ preferred mode and the phone follows, so the desktop was blurry and oversized. E
 **Chromecast / Google Cast is not Miracast**: it only mirrors the phone screen and cannot be a
 separate desktop.
 
+## Smooth YouTube
+
+Browsers inside Linux decode video on the CPU and cannot use the GPU; YouTube in Brave manages
+~16 fps. **Ctrl+Alt+P** (or *Play in video player* in the menu) hands the tab's video to mpv
+running natively on the phone with its **hardware video decoder**: 1080p60 at 60 fps, opened at the
+same position, sound through Linux's audio output. Needs `pkg install mpv-x` (x11-repo) and a
+current `yt-dlp` (`pip install -U yt-dlp`) in Termux.
+
+## Always on (Linux in the background)
+
+Dockstation's first use case is docking: Linux runs while a monitor is connected. Linux can also
+stay up all the time, with the screen off and nothing plugged in, for servers other machines reach
+(a remote-development backend, a sync or code server). Put a script in `~/.dockstation/services/`
+(commands `status`, `start`, `stop`; see `termux/dockstationd.sh`) and dockstationd keeps it running;
+a line `# keep-awake` keeps the CPU awake while it runs, which costs battery.
+On RedMagic/ZTE phones also set Settings › Battery › **Apps AI-control** › Termux, Termux:X11 and
+Dockstation to *Allowed* (auto-start, secondary launch, background running), or the phone stops
+Termux a few minutes after the screen locks. `~/.dockstation/hostname` gives Linux a hostname
+other than "localhost".
+
 ## How it works
 
 ```
@@ -166,6 +186,7 @@ separate desktop.
 | `termux/x11.sh`, `termux/x11-prefs.sh` | Phone (Termux) | X server; Termux:X11 preferences |
 | `termux/install-desktop.sh` | Phone (Termux) | Install the Debian container and provision it |
 | `termux/in-session.sh` | Phone (Termux) | Run a command inside the live XFCE session |
+| `termux/in-debian.sh` | Phone (Termux) | Run a command in Debian as the desktop user (for always-on services) |
 | `termux/bashrc-snippet.sh` | Phone (Termux) | Appended to `~/.bashrc`: starts dockstationd |
 | `debian/provision.sh` | Debian | Packages, XFCE, locale, user, proot fixes (D-Bus, OpenGL), `gpu` |
 | `debian/dockstation-linux.sh` | Debian | `dockstation` command, Android dock button, Ctrl+Alt+A, `dockstation-input` |

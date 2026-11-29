@@ -428,3 +428,63 @@ encoded it (H.264, hardware). So: the TV app asks for its size, the phone does t
   16 at 1920×1080, Linux resized to it and appeared on the TV, sharp (the TV's own screenshot shows
   the stream). Keyboard and mouse plugged into the TV worked. With the phone's screen off
   (`mWakefulness=Dreaming`) the stream kept updating. Not yet checked: sound, lag.
+- **Lag report and first measurements (2026-11-28).** The person found the mouse slower than on
+  the cable and a video in Brave "practically unusable". Changes (TV app 0.2): the TV draws its own
+  pointer and sends absolute positions; Linux's pointer is hidden (XFixes) while the TV is
+  connected; the TV asks for minimal post-processing (game mode); the encoder gets `latency=1` and
+  Qualcomm's low-latency switch; the relay logs encoder fps and Mbit/s, the TV reports shown fps,
+  network round trip and its decoder. Measured: decoder `OMX.MS.AVC.Decoder` (hardware, supports
+  low latency), network round trip 4–18 ms, encoder ≈12 fps on a quiet desktop. With a video
+  resumed in Brave the encoder produced only 0–4 fps, so the frames are lost before encoding
+  (Linux/Termux:X11 drawing into the virtual display, or the video was not really playing). Memory
+  was tight (372 MB free, 4.8 GB swap, VS Code and Brave open). Next: measure X's own frame rate
+  while a video plays, with the stream and with the cable.
+
+## 22. A USB-C HDMI dongle that drops the picture
+
+With one USB-C hub/dongle (HDMI to a Huawei AD80HW, 1920×1080) the screen showed a picture for a
+few moments after plugging in, then black or "no signal". Android meanwhile reported the display
+ON with Linux in front, and every 20–70 s it disappeared and came back as a new display id
+(24 → 25 → … → 32); charging through the hub never dropped. It also happened while only Android's
+launcher was on the screen, so neither Linux nor Dockstation caused it. Another dongle on the same
+screen: stable (one display id for minutes). Likely the first dongle's DisplayPort-to-HDMI
+converter (or its HDCP handling). Symptoms to recognise it: `dockstationd.log` shows "monitor
+connected (display N)" with N increasing every minute or so.
+
+Two robustness fixes from it:
+- dockstationd treats a monitor as unplugged only after two polls without it (~3–6 s): a short
+  drop no longer pauses media or sends the phone home.
+- App 0.15: after "linux", the app checks ~2.5 s later that Termux:X11 really is in front on the
+  monitor and asks again (up to 3 times; `linuxRetries` in its status). After one reconnect Android
+  had left its launcher in front, and dockstationd's size check passed anyway because Linux
+  already had the monitor's size. (Termux cannot read the app's status itself: its `am` sends
+  broadcasts without waiting for a result.)
+
+## 23. YouTube via mpv; Linux always on (services) with the screen off
+
+**Smooth YouTube.** Brave in proot shows ~16 fps on YouTube (see benchmarks); mpv on the Termux side
+plays 1080p60 with the phone's hardware decoder at 60 fps. Packages (Termux): `mpv-x` from x11-repo
+(plain `mpv` has no X11 output), `yt-dlp` updated with pip (the packaged one got 403 from YouTube).
+Ctrl+Alt+P (`dockstation-play-tab` in Debian) reads the browser tab's address (Ctrl+L, Ctrl+C,
+clipboard restored), pauses the tab via playerctl and sends `play <url> <seconds>` through the FIFO;
+dockstationd starts `mpv --hwdec=mediacodec-copy --vo=x11 --ao=pulse --fs` with the URL as a plain
+argument (http/https only). With mpv's defaults it picked Android's audio (opensles) and probed GPU
+outputs first, hence `--ao=pulse --vo=x11`.
+
+**A second use case: Linux always on.** Until now Linux only had to run while a monitor was
+connected. Running a server in Debian that other machines reach (a remote-development backend, in
+the author's case) means Linux must keep running with the screen off and nothing plugged in:
+- dockstationd keeps scripts in `~/.dockstation/services/` running (`status`/`start`/`stop`; a line
+  `# keep-awake` holds Termux's wake lock while it runs). `termux/in-debian.sh` runs a command in
+  Debian for them. Check the real process in `status`: `$!` of `setsid … proot-distro login …` is
+  only the launcher, which exits; a pidfile check made dockstationd start the server every poll
+  (and every `termux-wake-lock` updated Termux's high-priority notification, which vibrated).
+- `~/.dockstation/hostname` sets Linux's hostname (`proot-distro login --hostname`; default
+  "localhost"), for programs that name the machine after it; add `127.0.1.1 <name>` to Debian's
+  /etc/hosts.
+- **Termux killed with the screen off.** `dumpsys activity exit-info com.termux`: "USER REQUESTED,
+  FORCE STOP ... from pid (system)" 2.5 minutes after the screen locked (usagestats:
+  SCREEN_NON_INTERACTIVE 08:55:09, TermuxService stopped 08:57:36), with nobody touching the phone:
+  RedMagic's "Apps AI-control" cleans up apps on "System control". Fix: Settings › Battery › Apps
+  AI-control › Termux, Termux:X11 and Dockstation › Auto-start, Secondary launch and Background
+  running = Allowed (the power-manager screens are not exported, so this is done in the UI).

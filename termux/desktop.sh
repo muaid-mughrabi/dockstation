@@ -12,6 +12,12 @@ SESSION_PID="$STATE/session.pid"
 INPUT_PID="$STATE/input.pid"
 TOKEN_FILE="$STATE/input.token"   # shared secret between the Dockstation app and dockstation-input
 LINUX_USER=$(cat "$STATE/linux-user" 2>/dev/null || echo user)
+# Linux's hostname from ~/.dockstation/hostname (e.g. "mypc"; proot-distro's default is "localhost").
+# Programs that name the machine after its hostname show it. Needs proot-distro with --hostname.
+hostname_opt() {
+  local h; h=$(cat "$STATE/hostname" 2>/dev/null) || return 0
+  [[ $h =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] && printf -- '--hostname %s' "$h"
+}
 
 # On the Play Store build of Termux, programs run via Android's linker, so the process name is
 # not the program name: match on the full command path instead of using pgrep -x.
@@ -57,7 +63,7 @@ case "${1:-status}" in
     if session_running; then
       echo "XFCE already running (pid $(cat "$SESSION_PID"))"
     else
-      setsid proot-distro login --isolated --shared-tmp --user "$LINUX_USER" \
+      setsid proot-distro login --isolated --shared-tmp --user "$LINUX_USER" $(hostname_opt) \
         -e DISPLAY=:0 -e PULSE_SERVER=tcp:127.0.0.1 -e NO_AT_BRIDGE=1 -e LIBGL_DRI3_DISABLE=1 \
         debian -- dbus-launch --exit-with-session startxfce4 > "$STATE/xfce.log" 2>&1 < /dev/null &
       echo $! > "$SESSION_PID"
@@ -65,7 +71,7 @@ case "${1:-status}" in
     fi
     # Keyboard/mouse receiver: the app forwards external input here while the phone has focus.
     if ! input_running; then
-      setsid proot-distro login --isolated --shared-tmp --user "$LINUX_USER" \
+      setsid proot-distro login --isolated --shared-tmp --user "$LINUX_USER" $(hostname_opt) \
         -e DISPLAY=:0 -e DOCKSTATION_TOKEN="$(token)" \
         debian -- /usr/local/bin/dockstation-input > "$STATE/input.log" 2>&1 < /dev/null &
       echo $! > "$INPUT_PID"

@@ -13,13 +13,23 @@ HOME_DIR=$(getent passwd "$LINUX_USER" | cut -d: -f6)
 
 cat > /usr/local/bin/dockstation <<'SH'
 #!/bin/sh
-# Ask dockstationd (in Termux) to switch what the monitor shows.
-#   dockstation android   Android's desktop (Linux keeps running behind it)
-#   dockstation linux     back to this Linux desktop
-case "$1" in android|linux) ;; *) echo "usage: dockstation android|linux" >&2; exit 2 ;; esac
+# Ask dockstationd (in Termux) to switch what the monitor shows, or to play a video.
+#   dockstation android               Android's desktop (Linux keeps running behind it)
+#   dockstation linux                 back to this Linux desktop
+#   dockstation play <url> [seconds]  play a web video (YouTube etc.) in mpv with the phone's
+#                                     hardware video decoder, optionally from a position
 FIFO=/tmp/dockstation.cmd                      # shared with Termux ($PREFIX/tmp)
+case "$1" in
+  android|linux) line=$1 ;;
+  play)
+    case "$2" in http://*|https://*) ;; *) echo "dockstation play: needs an http(s) address" >&2; exit 2 ;; esac
+    case "$2" in *[[:space:]]*) echo "dockstation play: address contains spaces" >&2; exit 2 ;; esac
+    start=$(printf '%s' "${3:-0}" | tr -cd '0-9.')
+    line="play $2 ${start:-0}" ;;
+  *) echo "usage: dockstation android|linux|play <url> [seconds]" >&2; exit 2 ;;
+esac
 [ -p "$FIFO" ] || { echo "dockstation: dockstationd is not running in Termux" >&2; exit 1; }
-timeout 2 sh -c 'echo "$1" > "$2"' sh "$1" "$FIFO"
+timeout 2 sh -c 'echo "$1" > "$2"' sh "$line" "$FIFO"
 SH
 chmod 755 /usr/local/bin/dockstation
 
@@ -32,6 +42,49 @@ apt-get install -y --no-install-recommends python3 python3-xlib >/dev/null
 apt-get install -y --no-install-recommends xfce4-pulseaudio-plugin pavucontrol >/dev/null
 # playerctl: dockstationd pauses media players (Brave, video players) when the monitor is unplugged.
 apt-get install -y --no-install-recommends playerctl >/dev/null
+# "Play in video player" (Ctrl+Alt+P): reads the browser tab's address, hands it to mpv on the
+# Termux side (hardware decoding, smooth 1080p60; the browser in proot manages ~16 fps on YouTube).
+apt-get install -y --no-install-recommends xdotool xclip x11-utils libnotify-bin >/dev/null
+cat > /usr/local/bin/dockstation-play-tab <<'SH'
+#!/bin/bash
+# Play the video of the browser tab in front in mpv (via dockstationd), from the same position,
+# and pause it in the browser. Bound to Ctrl+Alt+P and the "Play in video player" menu entry.
+set -u
+win=$(xdotool getactivewindow 2>/dev/null) || exit 0
+class=$(xprop -id "$win" WM_CLASS 2>/dev/null | tr 'A-Z' 'a-z')
+case "$class" in *brave*|*chrom*|*firefox*|*epiphany*|*falkon*) ;;
+  *) notify-send -i video-x-generic "Play in video player" "Bring the browser tab with the video to the front first."; exit 0 ;;
+esac
+saved=$(xclip -o -selection clipboard 2>/dev/null)
+printf '' | xclip -selection clipboard
+xdotool key --clearmodifiers ctrl+l; sleep 0.15
+xdotool key --clearmodifiers ctrl+c; sleep 0.25
+xdotool key --clearmodifiers Escape
+url=$(xclip -o -selection clipboard 2>/dev/null)
+printf '%s' "$saved" | xclip -selection clipboard   # give the clipboard back
+case "$url" in
+  http://*|https://*) ;;
+  *) notify-send -i video-x-generic "Play in video player" "Could not read the tab's address."; exit 0 ;;
+esac
+player=$(playerctl -l 2>/dev/null | grep -iE 'brave|chrom|firefox|epiphany|falkon' | head -1)
+pos=0
+if [ -n "$player" ]; then
+  pos=$(playerctl -p "$player" position 2>/dev/null | cut -d. -f1)
+  playerctl -p "$player" pause 2>/dev/null
+fi
+notify-send -i video-x-generic "Play in video player" "Opening the video..."
+dockstation play "$url" "${pos:-0}"
+SH
+chmod 755 /usr/local/bin/dockstation-play-tab
+cat > /usr/share/applications/dockstation-play.desktop <<'INI'
+[Desktop Entry]
+Type=Application
+Name=Play in video player
+Comment=Play the browser tab's video (YouTube etc.) smoothly with the phone's video decoder (Ctrl+Alt+P)
+Exec=dockstation-play-tab
+Icon=video-x-generic
+Categories=AudioVideo;Video;
+INI
 cat > /usr/local/bin/dockstation-input <<'PY'
 #!/usr/bin/env python3
 """Inject keyboard/mouse events from the Dockstation app into the X display.
@@ -39,6 +92,8 @@ cat > /usr/local/bin/dockstation-input <<'PY'
 Listens on 127.0.0.1:47811. First line: "auth <token>" (DOCKSTATION_TOKEN). Then one event per line:
   m <dx> <dy>          relative pointer motion
   a <x> <y>            absolute pointer position (screen pixels)
+  c <0|1>              hide (0) / show (1) X's pointer, e.g. while a TV draws its own; it comes
+                       back by itself when this connection ends
   b <button> <1|0>     X button press/release (1 left, 2 middle, 3 right, 4/5 wheel, 6/7 h-wheel, 8/9)
   k <keycode> <1|0>    X keycode press/release (Linux evdev scancode + 8)
 """
@@ -50,6 +105,21 @@ TOKEN = os.environ["DOCKSTATION_TOKEN"]
 PORT = int(os.environ.get("DOCKSTATION_INPUT_PORT", "47811"))
 dpy = display.Display()
 lock = threading.Lock()
+root = dpy.screen().root
+try:
+    dpy.xfixes_query_version()   # XFixes must be negotiated before HideCursor
+except Exception as e:
+    print("no XFixes, pointer cannot be hidden:", e, file=sys.stderr)
+    root = None
+
+
+def set_hidden(hide):   # XFixes hide/show calls nest; each connection undoes its own
+    if root is None:
+        return
+    if hide:
+        root.xfixes_hide_cursor()
+    else:
+        root.xfixes_show_cursor()
 
 
 class Handler(socketserver.StreamRequestHandler):
@@ -57,6 +127,16 @@ class Handler(socketserver.StreamRequestHandler):
         first = self.rfile.readline().decode(errors="replace").strip()
         if not hmac.compare_digest(first, "auth " + TOKEN):
             return
+        hid = [False]   # did this connection hide the pointer?
+        try:
+            self.events(hid)
+        finally:
+            if hid[0]:
+                with lock:
+                    set_hidden(False)
+                    dpy.flush()
+
+    def events(self, hid):
         for raw in self.rfile:
             p = raw.decode(errors="replace").split()
             try:
@@ -65,6 +145,9 @@ class Handler(socketserver.StreamRequestHandler):
                         xtest.fake_input(dpy, X.MotionNotify, detail=1, x=int(p[1]), y=int(p[2]))
                     elif p[0] == "a":
                         xtest.fake_input(dpy, X.MotionNotify, detail=0, x=int(p[1]), y=int(p[2]))
+                    elif p[0] == "c" and (p[1] == "0") != hid[0]:
+                        hid[0] = p[1] == "0"
+                        set_hidden(hid[0])
                     elif p[0] == "b":
                         xtest.fake_input(dpy, X.ButtonPress if p[2] == "1" else X.ButtonRelease, int(p[1]))
                     elif p[0] == "k":
@@ -99,6 +182,7 @@ cat > /usr/local/bin/dockstation-session-setup <<'SH'
 # launcher at the end of the dock (panel-2) if they are missing.
 q() { xfconf-query "$@"; }
 q -c xfce4-keyboard-shortcuts -p '/commands/custom/<Primary><Alt>a' -n -t string -s 'dockstation android'
+q -c xfce4-keyboard-shortcuts -p '/commands/custom/<Primary><Alt>p' -n -t string -s 'dockstation-play-tab'
 
 PANEL_DIR="$HOME/.config/xfce4/panel"
 # Sound icon in the top panel (panel-1), left of the clock, if there is none yet.

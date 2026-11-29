@@ -2,11 +2,12 @@
 # dockstationd: the Termux-side background helper. Runs inside Termux.
 #
 #   - monitor plugged in   -> start the desktop and show it full screen on the monitor
-#   - monitor unplugged    -> release the wake lock and return the phone to its home screen
+#   - monitor unplugged    -> pause media, release the wake lock (unless a service needs it), go home
 #   - TV stream (stream.py): its virtual screen counts as a monitor while a TV is connected
-#   - keeps sshd and the stream relay running
+#   - keeps sshd, the stream relay and your always-on services (~/.dockstation/services) running
 #   - takes commands from the Linux desktop through a FIFO in the shared tmp dir:
 #       echo android > /tmp/dockstation.cmd     (inside Debian; see /usr/local/bin/dockstation)
+#       play <url> <seconds>: the video in mpv on X, with the phone's hardware decoder
 #
 #   dockstationd.sh ensure    start in the background unless already running (used by ~/.bashrc)
 #   dockstationd.sh stop | status | run
@@ -68,6 +69,43 @@ ensure_sshd() {
   log "starting sshd"
   sshd -E "$STATE/sshd.log" 2>> "$LOG"
 }
+play_video() {   # url start-seconds — mpv-x (Termux, native) on the Linux desktop
+  local url=$1 start=${2:-0}
+  [[ $url =~ ^https?://[^[:space:]]+$ && $start =~ ^[0-9]+(\.[0-9]+)?$ ]] || { log "play: refused '$url'"; return; }
+  command -v mpv > /dev/null || { log "play: mpv is not installed (pkg install mpv-x)"; return; }
+  log "play: $url from ${start}s"
+  # Arguments straight to mpv (no shell): the address cannot run anything.
+  # Sound through Linux's PulseAudio (follows the output chosen there); plain X11 output (no GPU).
+  DISPLAY=:0 PULSE_SERVER=tcp:127.0.0.1 setsid mpv --hwdec=mediacodec-copy --vo=x11 --ao=pulse --fs \
+    --ytdl-format='bv*[height<=1080][fps<=60]+ba/b' --start="$start" \
+    --force-window=immediate --keep-open=no -- "$url" >> "$STATE/mpv.log" 2>&1 < /dev/null &
+}
+# Always-on services: every executable ~/.dockstation/services/<name>.sh with the commands
+#   status   exit 0 while it runs (check the real process; launchers like proot-distro may exit)
+#   start    start it in the background and return
+#   stop     (optional) stop it
+# is kept running whether or not a monitor is connected. A line "# keep-awake" in the script keeps
+# the phone's CPU awake while it runs (for servers other machines reach; costs battery).
+# Output goes to ~/.dockstation/services/<name>.log.
+SERVICES="$STATE/services"
+services_need_awake() {
+  local f
+  for f in "$SERVICES"/*.sh; do
+    [[ -x $f ]] && grep -q '^# keep-awake' "$f" && "$f" status > /dev/null 2>&1 && return 0
+  done
+  return 1
+}
+ensure_services() {
+  local f name
+  for f in "$SERVICES"/*.sh; do
+    [[ -x $f ]] || continue
+    "$f" status > /dev/null 2>&1 && continue
+    name=$(basename "$f" .sh)
+    log "starting service $name"
+    "$f" start >> "$SERVICES/$name.log" 2>&1 < /dev/null
+    if grep -q '^# keep-awake' "$f"; then termux-wake-lock 2>/dev/null; fi
+  done
+}
 ensure_stream() {   # the TV stream relay (stream.py); serves only TVs that know the stream key
   local pidfile="$STATE/stream.pid"
   [[ -f $pidfile ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null && return
@@ -83,11 +121,13 @@ run() {
   ensure_sshd_config
   [[ -p $FIFO ]] || { rm -f "$FIFO"; mkfifo -m 600 "$FIFO"; }
   exec 3<> "$FIFO"          # read-write: opening never blocks, and writers never see "no reader"
-  local shown="" shown_stream="" line
+  local shown="" shown_stream="" missing=0 line
   while true; do
     ensure_sshd
     ensure_stream
+    ensure_services
     local d; d=$(external_display)
+    [[ -n $d ]] && missing=0
     if [[ -n $d && $d != "$shown" ]]; then
       shown_stream=""
       [[ -f $STATE/stream.display && $(< "$STATE/stream.display") == "$d" ]] && shown_stream=1
@@ -95,15 +135,18 @@ run() {
       "$HERE/desktop.sh" start >> "$LOG" 2>&1
       show_linux "$d"
       shown=$d
-    elif [[ -z $d && -n $shown ]]; then
-      log "monitor disconnected: media paused, desktop keeps running, wake lock released"
+    elif [[ -z $d && -n $shown ]] && (( ++missing >= 2 )); then
+      # Gone for two polls: some USB-C hubs drop the video link for a moment and come back
+      # (as a new display); that should not pause media or send the phone home.
+      log "monitor disconnected: media paused, desktop keeps running"
       # Like unplugging headphones: pause whatever plays (MPRIS; Brave, video players).
       timeout 15 "$HERE/in-session.sh" "playerctl --all-players pause" > /dev/null 2>&1 || true
-      termux-wake-unlock 2>/dev/null
+      services_need_awake || termux-wake-unlock 2>/dev/null   # an always-on service may need it
       # An unplugged monitor leaves Linux on the phone screen: go home. The TV stream's screen
       # closes Linux with it, and the phone may be in use: leave it alone.
       [[ -n $shown_stream ]] || app home
       shown=""
+      missing=0
     fi
     if read -r -t "$POLL_SECONDS" -u 3 line; then
       case $line in
@@ -114,6 +157,7 @@ run() {
           else log "switch to android"; [[ -n $shown ]] && app android "$shown"; fi ;;
         linux) log "switch to linux"; [[ -n $shown ]] && show_linux "$shown" ;;
         check) ;;   # stream.py: a TV connected or left, look at the displays now
+        play\ *) read -r _ url start <<< "$line"; play_video "$url" "$start" ;;
         *) log "ignored command: $line" ;;
       esac
     fi
@@ -129,6 +173,7 @@ case "${1:-status}" in
   stop)
     running && kill "$(cat "$PIDFILE")"; rm -f "$PIDFILE"
     [[ -f $STATE/stream.pid ]] && kill "$(cat "$STATE/stream.pid")" 2>/dev/null; rm -f "$STATE/stream.pid"
+    for f in "$SERVICES"/*.sh; do [[ -x $f ]] && "$f" stop > /dev/null 2>&1; done
     echo "dockstationd stopped" ;;
   status)
     if running; then echo "running (pid $(cat "$PIDFILE"))"; else echo "stopped"; fi
