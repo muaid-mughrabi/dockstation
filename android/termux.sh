@@ -19,6 +19,7 @@ if [[ "${1:-}" == push ]]; then
   cp ../termux/*.sh ../termux/*.py ../debian/tools/*.py "$stage/dockstation/"
   cp ../debian/provision.sh "$stage/dockstation/debian-provision.sh"
   cp ../debian/dockstation-linux.sh "$stage/dockstation/debian-dockstation-linux.sh"
+  cp ../debian/gpu-turnip.sh "$stage/dockstation/debian-gpu-turnip.sh"
   mkdir -p "$stage/dockstation/apps" && cp ../debian/apps/*.sh "$stage/dockstation/apps/"
   (cd .. && COPYFILE_DISABLE=1 tar --exclude build -cf - app tv) | (cd "$stage/dockstation" && tar -xf -)
   (cd "$stage" && COPYFILE_DISABLE=1 tar -cf - dockstation) \

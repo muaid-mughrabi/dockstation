@@ -84,6 +84,10 @@ then check `tail ~/install-desktop.log` until it prints `Desktop installed for u
 Optional browser: `android/termux.sh 'proot-distro login --isolated --shared-tmp -e LINUX_USER=<user> debian -- bash -s < ~/dockstation/apps/brave.sh'`
 (Brave, arm64, with the flags proot needs; becomes the default browser).
 
+Optional GPU (~30 min, builds Mesa): `android/termux.sh 'proot-distro login --isolated debian -- bash -s < ~/dockstation/debian-gpu-turnip.sh'`
+**Verify:** it ends with `GPU ready`; with the desktop running, `turnip glxinfo -B` inside Linux names
+`Turnip Adreno`. Brave then uses the GPU on its next start.
+
 ### 6. Termux:X11 preferences
 ```
 android/termux.sh 'timeout 30 ~/dockstation/x11-prefs.sh'

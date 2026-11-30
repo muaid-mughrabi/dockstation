@@ -106,6 +106,12 @@ running natively on the phone with its **hardware video decoder**: 1080p60 at 60
 same position, sound through Linux's audio output. Needs `pkg install mpv-x` (x11-repo) and a
 current `yt-dlp` (`pip install -U yt-dlp`) in Termux.
 
+## Linux files on Android
+
+Android's Files app shows Termux in its sidebar; there, **Linux** is your Linux home folder (a link
+made by `install-desktop.sh`). Open, edit or share Linux files with Android apps; VS Code and the
+other Linux programs see the same files. (Termux's search in Files does not look inside it.)
+
 ## Always on (Linux in the background)
 
 Dockstation's first use case is docking: Linux runs while a monitor is connected. Linux can also
@@ -148,7 +154,10 @@ other than "localhost".
   `app/build.sh`).
 - **Why Termux opens at boot:** the Play Store build of Termux cannot be told by other apps to run a
   command, so the app opens Termux once; its `~/.bashrc` starts `dockstationd`.
-- **GPU:** VirGL (Adreno 740) is available per app (`gpu <app>`); it helps 3D, not video — see
+- **GPU:** optional, without root: `debian/gpu-turnip.sh` builds Mesa's Turnip (Vulkan for Adreno)
+  for Android's own GPU interface, plus Zink (OpenGL on Vulkan). `turnip <app>` runs a program on
+  the GPU; Brave uses it automatically (YouTube full screen 9 → 45 frames/s; menu entry "(no GPU)"
+  as fallback). The older VirGL route stays available per app (`gpu <app>`). See
   `docs/benchmarks.md`.
 
 ## What Android needed changing (all reversible: `android/settings.sh revert`)
@@ -174,7 +183,7 @@ other than "localhost".
 | Phone usable while docked; keyboard/mouse stay on Linux | done |
 | Android interference: edge bars, keyboard toolbar, system shortcuts, caption bar | done |
 | Wireless display (Miracast) detection | done (untested) |
-| GPU acceleration via VirGL, opt-in per app | done; helps 3D, not video |
+| GPU acceleration: Turnip/Zink (Brave by default), VirGL per app | done (Turnip optional, ~30 min build) |
 | Scaling/theme, keyboard layout, phone storage in Linux, more apps | planned |
 
 ## Layout
@@ -192,6 +201,7 @@ other than "localhost".
 | `termux/in-debian.sh` | Phone (Termux) | Run a command in Debian as the desktop user (for always-on services) |
 | `termux/bashrc-snippet.sh` | Phone (Termux) | Appended to `~/.bashrc`: starts dockstationd |
 | `debian/provision.sh` | Debian | Packages, XFCE, locale, user, proot fixes (D-Bus, OpenGL), `gpu` |
+| `debian/gpu-turnip.sh` | Debian | Optional: Mesa with Turnip for KGSL + Zink in `/opt/mesa-kgsl`, `turnip` command |
 | `debian/dockstation-linux.sh` | Debian | `dockstation` command, Android dock button, Ctrl+Alt+A, `dockstation-input` |
 | `debian/apps/brave.sh` | Debian | Brave with the flags proot needs |
 | `android/*.sh` | Computer | Setup over adb (USB or Wi-Fi): connect, Termux SSH bootstrap, Termux:X11 and app install, Android settings (apply/revert), TV stream setup (`install-tv.sh`), SSH/push helpers |

@@ -555,3 +555,25 @@ nested in Termux:X11:
   system D-Bus services under proot).
 - Verdict from use: touch arrives in Linux as a mouse (a visible pointer), animations are slow
   without the GPU. Not a touch-first experience; removed (dpkg-divert undone, 457+29 packages purged).
+
+## 29. The phone's GPU without root (Turnip on KGSL); Linux files in Android's Files app
+
+- **The GPU is reachable:** `/dev/kgsl-3d0` (Android's Adreno interface) is readable and writable
+  by apps. Termux's `mesa-vulkan-icd-freedreno` (Turnip) uses it natively. Debian's Mesa only knows
+  `/dev/dri`, so `debian/gpu-turnip.sh` builds Mesa 26.0.6 with `-Dfreedreno-kmds=kgsl` and Zink
+  into `/opt/mesa-kgsl` (Debian's own Mesa untouched); `turnip <app>` sets the loader variables.
+  `turnip glxinfo -B` → "zink Vulkan 1.4 (Turnip Adreno (TM) 740)".
+- **Brave:** on the GPU through ANGLE/Vulkan (`--use-angle=vulkan`) YouTube full screen goes from
+  9 to 45 presented frames/s (`docs/benchmarks.md`). Zink (OpenGL) reaches 30.
+- **A 1-pixel column of coloured garbage** at the page's left edge with ANGLE/Vulkan. Not UBWC
+  compression (`TU_DEBUG=noubwc` did not help); gone with `--disable-gpu-rasterization` (pages
+  drawn by the CPU, composited and video on the GPU). Brave's launcher now uses that combination
+  whenever `/usr/local/bin/turnip` exists; menu entry "(no GPU)" (`DOCKSTATION_NO_GPU=1`) as fallback.
+- **The monitor went black for moments** twice while GPU tests ran. Android kept reporting the
+  display as on and screenshots of it were normal, so the signal to the monitor dropped. A minute
+  of `glmark2` on Turnip alone and then normal use of Brave on the GPU did not repeat it; cause
+  unknown (suspected: power draw through a hub that also charges the phone).
+- **Linux files on Android:** Termux's DocumentsProvider (Files app sidebar → Termux) serves
+  `$HOME` by absolute paths and follows symlinks, so `~/Linux` → the Debian home makes Linux's files
+  openable and editable from Android apps. Its search skips targets outside `$HOME`.
+  `install-desktop.sh` makes the link. (From the provider's source; not yet checked in the Files app.)

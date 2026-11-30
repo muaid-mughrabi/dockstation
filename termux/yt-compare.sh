@@ -26,8 +26,10 @@ stop_brave() {
   pgrep -f '^/opt/brave.com/brave/brave' | xargs -r kill -9 2>/dev/null
 }
 start_brave() {   # $1 = "" or "gpu"
-  local launcher=(/usr/local/bin/brave)
+  local launcher=(env DOCKSTATION_NO_GPU=1 /usr/local/bin/brave)   # "cpu": no GPU at all
   [[ $1 == gpu ]] && launcher=(/usr/local/bin/gpu /usr/local/bin/brave --ignore-gpu-blocklist --disable-gpu-rasterization)
+  # The phone's GPU directly: Mesa built with Turnip for KGSL (/opt/mesa-kgsl, see debian/gpu-turnip.sh)
+  [[ $1 == turnip ]] && launcher=(/usr/local/bin/turnip /usr/local/bin/brave --ignore-gpu-blocklist ${TURNIP_FLAGS:-})
   setsid nohup proot-distro login --isolated --shared-tmp --no-kill-on-exit --user "$LINUX_USER" \
     -e DISPLAY=:0 -e LIBGL_DRI3_DISABLE=1 -e NO_AT_BRIDGE=1 -e PULSE_SERVER=tcp:127.0.0.1 \
     debian -- "${launcher[@]}" ${BRAVE_WINDOW:---start-maximized} --remote-debugging-port=9222 --remote-allow-origins='*' \
@@ -41,7 +43,7 @@ start_brave() {   # $1 = "" or "gpu"
 for quality in "${QUALITIES[@]}"; do
   for mode in ${MODES:-cpu gpu}; do
     stop_brave
-    start_brave "$([[ $mode == gpu ]] && echo gpu)" || exit 1
+    start_brave "$([[ $mode != cpu ]] && echo "$mode")" || exit 1
     sleep 5
     in_debian python3 /tmp/yt-bench.py "$mode" "$VIDEO" "$SECONDS_EACH" "$quality"
   done

@@ -126,3 +126,18 @@ from an https page); Brave with `yt-bench.py` (now also reports `presented_fps`)
 
 - GNOME Web needs no proot and plays YouTube 2.5× smoother than Brave; still not 60.
 - Only mpv reaches a full 60 fps (hardware decoding, no web page to composite).
+
+## YouTube in Brave on the phone's GPU (Turnip on KGSL) — 2026-11-30
+
+YouTube 1080p60 (AV1), Brave maximised on the monitor at 2560x1440, `yt-bench.py` (`MODES=... yt-compare.sh`),
+Mesa 26.0.6 built by `debian/gpu-turnip.sh`.
+
+| mode | presented fps | shown fps | dropped | CPU (cores) |
+|---|---|---|---|---|
+| CPU (no GPU) | 8.7 | — | 81.2 % | 2.45 |
+| `turnip` (Zink, OpenGL on Vulkan) | 30.5 | 40.6 | 32.4 % | — |
+| `turnip --use-angle=vulkan` | **45.3** | 55.3 | 7.8 % | 2.21 |
+
+- Decoding stays on the CPU; the gain is drawing and compositing at monitor size.
+- Brave's default since then adds `--disable-gpu-rasterization` (see setup log 29); not measured
+  separately, felt smoother in use.

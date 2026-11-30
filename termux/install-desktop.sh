@@ -33,4 +33,7 @@ proot-distro login --isolated -e LINUX_USER="$LINUX_USER" \
 
 mkdir -p "$HOME/.dockstation"
 echo "$LINUX_USER" > "$HOME/.dockstation/linux-user"
+# Linux's home folder for Android apps: Termux shows its home in Android's Files app (sidebar
+# "Termux"), and its provider follows this link (browse, open, edit; its search skips it).
+[[ -e $HOME/Linux ]] || ln -s "$PREFIX/var/lib/proot-distro/containers/$CONTAINER/rootfs/home/$LINUX_USER" "$HOME/Linux"
 echo "Desktop installed for user '$LINUX_USER'. Start it with: ~/dockstation/desktop.sh start"

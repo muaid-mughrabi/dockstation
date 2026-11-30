@@ -34,11 +34,21 @@ echo "== proot launcher"
 if ! dpkg-divert --list /opt/brave.com/brave/brave | grep -q brave.real; then
   dpkg-divert --add --rename --divert /opt/brave.com/brave/brave.real /opt/brave.com/brave/brave
 fi
+# With the phone's GPU set up (debian/gpu-turnip.sh: /usr/local/bin/turnip), Brave draws through
+# Vulkan on it: YouTube 1080p60 full screen went from 9 to 45 frames/s. Pages are still rasterized
+# on the CPU: GPU rasterization through ANGLE/Vulkan on Turnip leaves a 1-pixel column of coloured
+# garbage at the page's left edge. DOCKSTATION_NO_GPU=1 turns the GPU off; a GPU chosen by the
+# caller (GALLIUM_DRIVER, e.g. the "gpu" or "turnip" commands) wins.
 cat > /opt/brave.com/brave/brave <<'SH'
 #!/bin/sh
 # Dockstation (debian/apps/brave.sh): flags proot needs, for every way Brave is started.
 # The real binary is brave.real (dpkg-divert).
-exec "$(dirname "$0")/brave.real" --no-sandbox --test-type --disable-dev-shm-usage \
+gpu=
+if [ -x /usr/local/bin/turnip ] && [ -z "${DOCKSTATION_NO_GPU:-}" ] && [ -z "${GALLIUM_DRIVER:-}" ]; then
+  gpu=/usr/local/bin/turnip
+  set -- --ignore-gpu-blocklist --use-angle=vulkan --disable-gpu-rasterization "$@"
+fi
+exec $gpu "$(dirname "$0")/brave.real" --no-sandbox --test-type --disable-dev-shm-usage \
   --password-store=basic "$@"
 SH
 chmod 755 /opt/brave.com/brave/brave
@@ -55,12 +65,11 @@ mkdir -p "$APPS"
 sed -E 's#^Exec=/usr/bin/brave-browser-stable#Exec=/usr/local/bin/brave#' \
   /usr/share/applications/brave-browser.desktop > "$APPS/brave-browser.desktop"
 
-# Second entry that renders on the phone's GPU through VirGL, to compare with the default.
-# GPU compositing/WebGL work; GPU rasterization through VirGL draws pages without any text,
-# so rasterization stays on the CPU.
-sed -E -e 's#^Exec=/usr/bin/brave-browser-stable#Exec=/usr/local/bin/gpu /usr/local/bin/brave --ignore-gpu-blocklist --disable-gpu-rasterization#' \
-  -e 's#^Name=(.*)$#Name=\1 (GPU)#' -e '/^Name\[/d' \
-  /usr/share/applications/brave-browser.desktop > "$APPS/brave-browser-gpu.desktop"
+# Second entry without the phone's GPU, as a fallback (only differs once debian/gpu-turnip.sh ran).
+rm -f "$APPS/brave-browser-gpu.desktop"   # earlier VirGL entry, replaced by the Turnip default
+sed -E -e 's#^Exec=/usr/bin/brave-browser-stable#Exec=env DOCKSTATION_NO_GPU=1 /usr/local/bin/brave#' \
+  -e 's#^Name=(.*)$#Name=\1 (no GPU)#' -e '/^Name\[/d' \
+  /usr/share/applications/brave-browser.desktop > "$APPS/brave-browser-nogpu.desktop"
 
 # Default browser for XFCE (the dock's web browser icon and links in other apps).
 mkdir -p "$HOME_DIR/.config/xfce4"
