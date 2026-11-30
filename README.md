@@ -111,8 +111,11 @@ current `yt-dlp` (`pip install -U yt-dlp`) in Termux.
 Dockstation's first use case is docking: Linux runs while a monitor is connected. Linux can also
 stay up all the time, with the screen off and nothing plugged in, for servers other machines reach
 (a remote-development backend, a sync or code server). Put a script in `~/.dockstation/services/`
-(commands `status`, `start`, `stop`; see `termux/dockstationd.sh`) and dockstationd keeps it running;
-a line `# keep-awake` keeps the CPU awake while it runs, which costs battery.
+(commands `status`, `start`, `stop`, optionally `busy`; see `termux/dockstationd.sh`) and dockstationd
+keeps it running. Undocked, the phone's CPU may sleep; a line `# awake-when-busy` keeps it awake only
+while the script's `busy` says it is working (e.g. an agent running a task), `# keep-awake` always
+(costs battery). `echo 10 > ~/.dockstation/desktop-idle-minutes` stops the desktop (XFCE and its apps)
+10 minutes after the monitor is unplugged, which frees memory; services keep running.
 On RedMagic/ZTE phones also set Settings › Battery › **Apps AI-control** › Termux, Termux:X11 and
 Dockstation to *Allowed* (auto-start, secondary launch, background running), or the phone stops
 Termux a few minutes after the screen locks. `~/.dockstation/hostname` gives Linux a hostname

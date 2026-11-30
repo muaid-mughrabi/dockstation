@@ -2,7 +2,7 @@
 # dockstationd: the Termux-side background helper. Runs inside Termux.
 #
 #   - monitor plugged in   -> start the desktop and show it full screen on the monitor
-#   - monitor unplugged    -> pause media, release the wake lock (unless a service needs it), go home
+#   - monitor unplugged    -> pause media, go home; stop the desktop later if configured
 #   - TV stream (stream.py): its virtual screen counts as a monitor while a TV is connected
 #   - keeps sshd, the stream relay and your always-on services (~/.dockstation/services) running
 #   - takes commands from the Linux desktop through a FIFO in the shared tmp dir:
@@ -84,16 +84,45 @@ play_video() {   # url start-seconds — mpv-x (Termux, native) on the Linux des
 #   status   exit 0 while it runs (check the real process; launchers like proot-distro may exit)
 #   start    start it in the background and return
 #   stop     (optional) stop it
-# is kept running whether or not a monitor is connected. A line "# keep-awake" in the script keeps
-# the phone's CPU awake while it runs (for servers other machines reach; costs battery).
+#   busy     (optional) exit 0 while it is actually working (e.g. an agent running a task)
+# is kept running whether or not a monitor is connected. The phone's CPU may sleep while nothing is
+# docked; a line in the script asks to keep it awake:
+#   # keep-awake        whenever the service runs (costs battery all the time)
+#   # awake-when-busy   only while `busy` says it is working
 # Output goes to ~/.dockstation/services/<name>.log.
 SERVICES="$STATE/services"
 services_need_awake() {
   local f
   for f in "$SERVICES"/*.sh; do
-    [[ -x $f ]] && grep -q '^# keep-awake' "$f" && "$f" status > /dev/null 2>&1 && return 0
+    [[ -x $f ]] || continue
+    if grep -q '^# keep-awake' "$f"; then "$f" status > /dev/null 2>&1 && return 0; fi
+    if grep -q '^# awake-when-busy' "$f"; then "$f" busy > /dev/null 2>&1 && return 0; fi
   done
   return 1
+}
+# Wake lock: held while docked or while a service needs it; changed only when that changes (each
+# termux-wake-lock/unlock updates Termux's notification, which may vibrate).
+awake=""
+update_wake_lock() {   # $1 = 1 while docked
+  local want=0
+  if [[ $1 == 1 ]] || services_need_awake; then want=1; fi
+  [[ $want == "$awake" ]] && return
+  if [[ $want == 1 ]]; then termux-wake-lock 2>/dev/null; log "wake lock held"
+  else termux-wake-unlock 2>/dev/null; log "wake lock released (the CPU may sleep)"; fi
+  awake=$want
+}
+# The desktop (XFCE and its apps) only while docked: stopped after ~/.dockstation/desktop-idle-minutes
+# minutes without a monitor (no file or 0: never). Services keep running.
+desktop_idle_check() {   # $1 = epoch second the monitor went away (empty while docked)
+  local minutes
+  [[ -n $1 ]] || return 0
+  minutes=$(cat "$STATE/desktop-idle-minutes" 2>/dev/null) || return 0
+  [[ $minutes =~ ^[0-9]+$ && $minutes -gt 0 ]] || return 0
+  (( $(date +%s) - $1 >= minutes * 60 )) || return 0
+  "$HERE/desktop.sh" status 2>/dev/null | grep -q "XFCE: *running" || return 0
+  log "no monitor for $minutes min: stopping the desktop (services keep running)"
+  "$HERE/desktop.sh" stop >> "$LOG" 2>&1
+  awake=""   # desktop.sh stop released the wake lock; decide again
 }
 ensure_services() {
   local f name
@@ -103,7 +132,6 @@ ensure_services() {
     name=$(basename "$f" .sh)
     log "starting service $name"
     "$f" start >> "$SERVICES/$name.log" 2>&1 < /dev/null
-    if grep -q '^# keep-awake' "$f"; then termux-wake-lock 2>/dev/null; fi
   done
 }
 ensure_stream() {   # the TV stream relay (stream.py); serves only TVs that know the stream key
@@ -121,7 +149,8 @@ run() {
   ensure_sshd_config
   [[ -p $FIFO ]] || { rm -f "$FIFO"; mkfifo -m 600 "$FIFO"; }
   exec 3<> "$FIFO"          # read-write: opening never blocks, and writers never see "no reader"
-  local shown="" shown_stream="" missing=0 line
+  local shown="" shown_stream="" missing=0 line undocked_since
+  undocked_since=$(date +%s)   # until a monitor appears
   while true; do
     ensure_sshd
     ensure_stream
@@ -135,19 +164,22 @@ run() {
       "$HERE/desktop.sh" start >> "$LOG" 2>&1
       show_linux "$d"
       shown=$d
+      undocked_since=""
     elif [[ -z $d && -n $shown ]] && (( ++missing >= 2 )); then
       # Gone for two polls: some USB-C hubs drop the video link for a moment and come back
       # (as a new display); that should not pause media or send the phone home.
       log "monitor disconnected: media paused, desktop keeps running"
       # Like unplugging headphones: pause whatever plays (MPRIS; Brave, video players).
       timeout 15 "$HERE/in-session.sh" "playerctl --all-players pause" > /dev/null 2>&1 || true
-      services_need_awake || termux-wake-unlock 2>/dev/null   # an always-on service may need it
       # An unplugged monitor leaves Linux on the phone screen: go home. The TV stream's screen
       # closes Linux with it, and the phone may be in use: leave it alone.
       [[ -n $shown_stream ]] || app home
       shown=""
       missing=0
+      undocked_since=$(date +%s)
     fi
+    update_wake_lock "$([[ -n $shown ]] && echo 1)"
+    desktop_idle_check "$undocked_since"
     if read -r -t "$POLL_SECONDS" -u 3 line; then
       case $line in
         android)
