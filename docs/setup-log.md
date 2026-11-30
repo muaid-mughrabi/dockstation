@@ -521,3 +521,20 @@ Ctrl+Alt+P reads the address bar, which app windows (`WM_CLASS crx_…`) do not 
 possible to verify: a temporary Brave profile started with the session's D-Bus address showed no
 MPRIS player for a local test video (the pause on unplug, which also uses MPRIS, did work with the
 normal profile earlier).
+
+## 27. Always-on, but asleep when idle; a tunnel that hung for 21 hours
+
+- **Energy, 3 h after a full charge:** 952 mAh used: screen 480, a misbehaving Gmail 247 (CPU in
+  the background), Termux (Linux, a server, its tunnel) 29. Hidden cost: Termux's wake lock had
+  been held 1 h 46 min and the CPU never deep-slept (`batterystats`: uptime = 100 % of realtime).
+- **Wake lock only when needed** (dockstationd): docked, or a service with `# keep-awake` running,
+  or one with `# awake-when-busy` whose `busy` says it works. Test with the wake lock released and
+  the screen off: a T3 Connect address checked every 30 s answered 22/24 times (the 2 misses were
+  the tunnel starting), and the CPU slept ~40 % of the time despite those checks.
+- **A hung tunnel:** after a Wi-Fi change (and a moment with DNS unreachable) the server's
+  cloudflared stopped reporting and never reconnected for 21 hours; the server asked for "recovery"
+  every 3 minutes in vain. A service's `status` can check its public address and fail after
+  repeated misses, so dockstationd restarts it.
+- Termux was force-stopped once more with the screen locked although Apps AI-control allowed it.
+  Possibly the power manager's "abnormal power use" detection (`com.zte.powersavemode/.receiver.
+  AbnormalReceiver`) flagging a wake lock held for hours: one more reason to hold it only when needed.
