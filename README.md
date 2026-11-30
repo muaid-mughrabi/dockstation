@@ -108,8 +108,9 @@ current `yt-dlp` (`pip install -U yt-dlp`) in Termux.
 
 ## Linux files on Android
 
-Android's Files app shows Termux in its sidebar; there, **Linux** is your Linux home folder (a link
-made by `install-desktop.sh`). Open, edit or share Linux files with Android apps; VS Code and the
+Android's built-in Files app shows Termux in its sidebar (☰); there, **Linux** is your Linux home
+folder (a link made by `install-desktop.sh`). Some phones hide that app behind their own file
+manager, which cannot show Termux; the "open file" screen of any app is the same view. Open, edit or share Linux files with Android apps; VS Code and the
 other Linux programs see the same files. (Termux's search in Files does not look inside it.)
 
 ## Always on (Linux in the background)

@@ -576,4 +576,8 @@ nested in Termux:X11:
 - **Linux files on Android:** Termux's DocumentsProvider (Files app sidebar → Termux) serves
   `$HOME` by absolute paths and follows symlinks, so `~/Linux` → the Debian home makes Linux's files
   openable and editable from Android apps. Its search skips targets outside `$HOME`.
-  `install-desktop.sh` makes the link. (From the provider's source; not yet checked in the Files app.)
+  `install-desktop.sh` makes the link. Checked: Files → ☰ → Termux → Linux → Desktop lists the
+  files, and a text file there opens in Chrome. On this phone Android's own Files app
+  (`com.google.android.documentsui`) has no icon; ZTE's file manager cannot show Termux. It opens
+  through an intent: `am start -a android.intent.action.VIEW -t vnd.android.document/root -d
+  content://com.android.externalstorage.documents/root/primary`, or from any app's "open file".
