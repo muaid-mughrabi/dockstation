@@ -141,3 +141,33 @@ Mesa 26.0.6 built by `debian/gpu-turnip.sh`.
 - Decoding stays on the CPU; the gain is drawing and compositing at monitor size.
 - Brave's default since then adds `--disable-gpu-rasterization` (see setup log 29); not measured
   separately, felt smoother in use.
+
+## Blender 4.3 (Debian) on the phone's GPU — 2026-11-30
+
+`debian/tools/blender-bench.py`: a generated scene (48 subdivided monkey heads in metal, glass and
+plastic, glossy floor, area light + sun), Blender 4.3.2 from Debian 13, GPU through
+`turnip` (Zink on Turnip: "OpenGL 4.6, Adreno 740"). Phone on battery, Linux on the phone screen.
+
+**Final render, 1920x1080, 64 samples**
+
+| engine | device | time |
+|---|---|---|
+| EEVEE (ray tracing on) | GPU (Adreno 740) | **16.5 s** |
+| Cycles | CPU (8 threads) | **587 s** (9 min 47 s) |
+
+- Cycles cannot use this GPU on any system: its GPU backends are CUDA, OptiX, HIP, oneAPI and
+  Metal. So "Cycles" here is always the CPU.
+- EEVEE on the CPU alone (Debian's llvmpipe) did not run: Blender died with "Illegal instruction".
+
+**Live viewport, 918x2178 (≈ Full HD in pixels), the view orbiting for 20 s**
+
+| viewport shading | frames/s |
+|---|---|
+| Rendered (EEVEE, ray tracing) | 6.0 |
+| Material Preview | 8.0 |
+| Solid | 23.2 |
+
+**Blender's own Android build:** the tablet demo APK from blender.org
+(`blender-demo-bcon26-10-02.apk`, Blender 5.3.0-alpha, 2.35 GB, signed with the Android debug key)
+installed, but crashed natively (SIGSEGV) within 3 s at every start, with and without a file; its
+crash report had no backtrace. No comparison possible on this phone.
