@@ -538,3 +538,20 @@ normal profile earlier).
 - Termux was force-stopped once more with the screen locked although Apps AI-control allowed it.
   Possibly the power manager's "abnormal power use" detection (`com.zte.powersavemode/.receiver.
   AbnormalReceiver`) flagging a wake lock held for hours: one more reason to hold it only when needed.
+
+## 28. Plasma Mobile on the phone screen: tried, removed
+
+Goal: a touch-first Linux interface on the phone screen when no monitor is connected. Mobian,
+postmarketOS and Droidian would replace Android and have no port for this phone (Snapdragon 8 Gen 2;
+even a LineageOS port for the related 8S Pro was abandoned). So Plasma Mobile 6.3.6 from Debian 13,
+nested in Termux:X11:
+- `startplasmamobile` runs, KWin then opens as an X11 window. Needed: `qt6-svg-plugins` (without it
+  no icons; not pulled in with `--no-install-recommends`), the `qml6-module-org-kde-kirigamiaddons-*`
+  modules (else "formcard is not installed"), and the window size: Plasma starts
+  `/usr/bin/kwin_wayland_wrapper` by absolute path, so `--width/--height/--scale` needed a diverted
+  wrapper. Starting kwin_wayland yourself with `--exit-with-session plasma_session` gives two KWins.
+- Result: starts, taps work, low CPU at rest (plasmashell 2–4 %), ~1.3 GB memory, ~25–30 screen
+  updates/s, icons and text drawn at a third of the intended scale, no battery/network status (no
+  system D-Bus services under proot).
+- Verdict from use: touch arrives in Linux as a mouse (a visible pointer), animations are slow
+  without the GPU. Not a touch-first experience; removed (dpkg-divert undone, 457+29 packages purged).
