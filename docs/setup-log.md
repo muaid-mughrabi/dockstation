@@ -601,3 +601,12 @@ nested in Termux:X11:
 - **VS Code on the GPU:** its launcher gets the same Turnip + ANGLE/Vulkan + CPU rasterization as
   Brave (its CLI warns the flags are unknown "but still passed to Electron/Chromium"). The GPU
   process opens `/dev/kgsl-3d0`; no garbage at the edges.
+
+## 31. Blender would not open from the menu
+
+The benchmarks started Blender through `turnip`; the menu entry (`Exec=blender %f`) did not, so it
+got Debian's software OpenGL (llvmpipe), which dies here with "Illegal instruction" (exit 132)
+before Blender opens a window (also "expected absolute path: --shm-helper"). `debian/apps/blender.sh`
+installs Blender and `/usr/local/bin/blender`, which starts it through `turnip`; the desktop's PATH
+has `/usr/local/bin` before `/usr/bin`. The official Android tablet demo (Blender 5.3.0-alpha) crashed
+at start on this phone (`docs/benchmarks.md`).

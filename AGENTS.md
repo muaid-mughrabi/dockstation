@@ -88,6 +88,9 @@ Optional GPU (~30 min, builds Mesa): `android/termux.sh 'proot-distro login --is
 **Verify:** it ends with `GPU ready`; with the desktop running, `turnip glxinfo -B` inside Linux names
 `Turnip Adreno`. Brave then uses the GPU on its next start.
 
+Optional Blender (needs the GPU step; without it Blender cannot start here):
+`android/termux.sh 'proot-distro login --isolated --shared-tmp debian -- bash -s < ~/dockstation/apps/blender.sh'`
+
 ### 6. Termux:X11 preferences
 ```
 android/termux.sh 'timeout 30 ~/dockstation/x11-prefs.sh'

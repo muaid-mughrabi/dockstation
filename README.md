@@ -29,6 +29,7 @@ and the file manager — overlapping, resizable windows.*
 | Switch the monitor to Android | Click the **Android** (phone) button at the end of the dock, or press **Ctrl+Alt+A**. Linux keeps running. Android apps open full screen there. |
 | Switch back to Linux | On Android's monitor desktop, open the app drawer (round button) → **Linux Desktop**. |
 | Play sound on the phone instead of the monitor | Click the sound icon in Linux's panel and pick **Phone speaker** (or **Android output** for the monitor, Bluetooth or headphones). The phone speaker's loudness follows Android's **alarm volume** (Android mutes media on the speaker while a monitor is connected). |
+| Install Blender | Needs the GPU step first (see `AGENTS.md`): `android/termux.sh 'proot-distro login --isolated --shared-tmp debian -- bash -s < ~/dockstation/apps/blender.sh'` |
 | Install VS Code | `android/termux.sh 'proot-distro login --isolated --shared-tmp -e LINUX_USER=<user> debian -- bash -s < ~/dockstation/apps/vscode.sh'` |
 | Use Linux on the phone itself | Tap **Linux Desktop** on the phone. It starts Linux if it was stopped (a few seconds; Termux:X11 says "Not connected" meanwhile) and shows the desktop on the phone screen. |
 | Open Linux files in Android apps | Tap **Linux files** → **Linux**. See [Linux files on Android](#linux-files-on-android). |
