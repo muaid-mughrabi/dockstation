@@ -28,7 +28,8 @@ stop_brave() {
 start_brave() {   # $1 = "" or "gpu"
   local launcher=(env DOCKSTATION_NO_GPU=1 /usr/local/bin/brave)   # "cpu": no GPU at all
   [[ $1 == gpu ]] && launcher=(/usr/local/bin/gpu /usr/local/bin/brave --ignore-gpu-blocklist --disable-gpu-rasterization)
-  # The phone's GPU directly: Mesa built with Turnip for KGSL (/opt/mesa-kgsl, see debian/gpu-turnip.sh)
+  # The phone's GPU directly: Mesa built with Turnip for KGSL (/opt/mesa-kgsl, see debian/gpu-turnip.sh).
+  # Brave's launcher adds the ANGLE/Vulkan flags; TURNIP_FLAGS=--use-angle=gl measures Zink instead.
   [[ $1 == turnip ]] && launcher=(/usr/local/bin/turnip /usr/local/bin/brave --ignore-gpu-blocklist ${TURNIP_FLAGS:-})
   setsid nohup proot-distro login --isolated --shared-tmp --no-kill-on-exit --user "$LINUX_USER" \
     -e DISPLAY=:0 -e LIBGL_DRI3_DISABLE=1 -e NO_AT_BRIDGE=1 -e PULSE_SERVER=tcp:127.0.0.1 \

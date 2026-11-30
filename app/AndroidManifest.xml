@@ -3,11 +3,12 @@
      (open an activity on a chosen display), on request of dockstationd in Termux. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.dockstation"
-    android:versionCode="16"
-    android:versionName="0.16">
+    android:versionCode="17"
+    android:versionName="0.17">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Only for local connections (127.0.0.1): dockstation-input, and Linux's phone-speaker audio. -->
+    <!-- Only for local connections (127.0.0.1): dockstation-input, Linux's phone-speaker audio, and
+         requests to dockstationd (termux/request.py). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- "Display over other apps": lets the app open screens from the background
          (when the monitor is plugged in), which Android otherwise blocks. -->
@@ -45,6 +46,22 @@
             android:excludeFromRecents="true"
             android:exported="true"
             android:label="Linux Desktop"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Launcher icon "Linux files": Android's Files app on Termux's files (with the Linux home). -->
+        <activity
+            android:name=".FilesActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:icon="@drawable/ic_files"
+            android:label="Linux files"
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar">

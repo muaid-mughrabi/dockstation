@@ -37,14 +37,14 @@ fi
 # With the phone's GPU set up (debian/gpu-turnip.sh: /usr/local/bin/turnip), Brave draws through
 # Vulkan on it: YouTube 1080p60 full screen went from 9 to 45 frames/s. Pages are still rasterized
 # on the CPU: GPU rasterization through ANGLE/Vulkan on Turnip leaves a 1-pixel column of coloured
-# garbage at the page's left edge. DOCKSTATION_NO_GPU=1 turns the GPU off; a GPU chosen by the
-# caller (GALLIUM_DRIVER, e.g. the "gpu" or "turnip" commands) wins.
+# garbage at the page's left edge. DOCKSTATION_NO_GPU=1 turns the GPU off; VirGL chosen by the
+# caller (the "gpu" command) wins.
 cat > /opt/brave.com/brave/brave <<'SH'
 #!/bin/sh
 # Dockstation (debian/apps/brave.sh): flags proot needs, for every way Brave is started.
 # The real binary is brave.real (dpkg-divert).
 gpu=
-if [ -x /usr/local/bin/turnip ] && [ -z "${DOCKSTATION_NO_GPU:-}" ] && [ -z "${GALLIUM_DRIVER:-}" ]; then
+if [ -x /usr/local/bin/turnip ] && [ -z "${DOCKSTATION_NO_GPU:-}" ] && [ "${GALLIUM_DRIVER:-}" != virpipe ]; then
   gpu=/usr/local/bin/turnip
   set -- --ignore-gpu-blocklist --use-angle=vulkan --disable-gpu-rasterization "$@"
 fi

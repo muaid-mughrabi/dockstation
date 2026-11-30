@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A folder with a terminal prompt: the Linux files. Colours as the launcher icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="#1F3A5F" android:pathData="M4,4h40a4,4 0,0 1,4 4v40h-48v-40a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#F2A93B" android:pathData="M8,13h11l3,3h18v21h-32z" />
+    <path android:fillColor="#E8F0F8" android:pathData="M8,19h32v18h-32z" />
+    <path android:fillColor="#1F3A5F" android:pathData="M13,23l5,4l-5,4l-1.4,-1.6l3,-2.4l-3,-2.4z" />
+    <path android:fillColor="#1F3A5F" android:pathData="M20,30h8v2h-8z" />
+</vector>

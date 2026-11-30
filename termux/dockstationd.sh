@@ -2,7 +2,8 @@
 # dockstationd: the Termux-side background helper. Runs inside Termux.
 #
 #   - monitor plugged in   -> start the desktop and show it full screen on the monitor
-#   - monitor unplugged    -> pause media, go home; stop the desktop later if configured
+#   - monitor unplugged    -> pause media, go home; stop the desktop once unused, if configured
+#   - "Linux Desktop" tapped on the phone (app -> request.py) -> start the desktop if stopped
 #   - TV stream (stream.py): its virtual screen counts as a monitor while a TV is connected
 #   - keeps sshd, the stream relay and your always-on services (~/.dockstation/services) running
 #   - takes commands from the Linux desktop through a FIFO in the shared tmp dir:
@@ -111,16 +112,26 @@ update_wake_lock() {   # $1 = 1 while docked
   else termux-wake-unlock 2>/dev/null; log "wake lock released (the CPU may sleep)"; fi
   awake=$want
 }
-# The desktop (XFCE and its apps) only while docked: stopped after ~/.dockstation/desktop-idle-minutes
-# minutes without a monitor (no file or 0: never). Services keep running.
+# The desktop (XFCE and its apps) only while in use: stopped once ~/.dockstation/desktop-idle-minutes
+# minutes passed with no monitor, no input (touch on the phone screen, keyboard, mouse) and nothing
+# playing (no file or 0: never). Services keep running. Checked at most once a minute.
 desktop_idle_check() {   # $1 = epoch second the monitor went away (empty while docked)
-  local minutes
+  local minutes now ms playing
   [[ -n $1 ]] || return 0
   minutes=$(cat "$STATE/desktop-idle-minutes" 2>/dev/null) || return 0
   [[ $minutes =~ ^[0-9]+$ && $minutes -gt 0 ]] || return 0
-  (( $(date +%s) - $1 >= minutes * 60 )) || return 0
+  now=$(date +%s)
+  (( now - $1 >= minutes * 60 && now - idle_checked >= 60 )) || return 0
+  idle_checked=$now
   "$HERE/desktop.sh" status 2>/dev/null | grep -q "XFCE: *running" || return 0
-  log "no monitor for $minutes min: stopping the desktop (services keep running)"
+  pgrep -x mpv > /dev/null && return 0   # a video in mpv (Ctrl+Alt+P)
+  # X's idle time in ms (any touch, key or mouse resets it) and the number of playing players.
+  read -r ms playing < <(timeout 30 "$HERE/in-session.sh" \
+    'echo "$(xprintidle 2>/dev/null || echo -) $(playerctl --all-players status 2>/dev/null | grep -c Playing)"' \
+    2>/dev/null | tail -1)
+  [[ ${playing:-0} =~ ^[0-9]+$ && ${playing:-0} -gt 0 ]] && return 0
+  [[ ${ms:-} =~ ^[0-9]+$ ]] && (( ms < minutes * 60000 )) && return 0
+  log "no monitor and no use for $minutes min: stopping the desktop (services keep running)"
   "$HERE/desktop.sh" stop >> "$LOG" 2>&1
   awake=""   # desktop.sh stop released the wake lock; decide again
 }
@@ -133,6 +144,13 @@ ensure_services() {
     log "starting service $name"
     "$f" start >> "$SERVICES/$name.log" 2>&1 < /dev/null
   done
+}
+ensure_requests() {   # request.py: the Dockstation app's way to ask (e.g. "start Linux")
+  local pidfile="$STATE/request.pid"
+  [[ -f $pidfile ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null && return
+  log "starting the request listener for the app"
+  setsid nohup python3 "$HERE/request.py" >> "$STATE/request.log" 2>&1 < /dev/null &
+  echo $! > "$pidfile"
 }
 ensure_stream() {   # the TV stream relay (stream.py); serves only TVs that know the stream key
   local pidfile="$STATE/stream.pid"
@@ -149,11 +167,12 @@ run() {
   ensure_sshd_config
   [[ -p $FIFO ]] || { rm -f "$FIFO"; mkfifo -m 600 "$FIFO"; }
   exec 3<> "$FIFO"          # read-write: opening never blocks, and writers never see "no reader"
-  local shown="" shown_stream="" missing=0 line undocked_since
+  local shown="" shown_stream="" missing=0 line undocked_since idle_checked=0
   undocked_since=$(date +%s)   # until a monitor appears
   while true; do
     ensure_sshd
     ensure_stream
+    ensure_requests
     ensure_services
     local d; d=$(external_display)
     [[ -n $d ]] && missing=0
@@ -187,7 +206,14 @@ run() {
           # used, nor switched back from.
           if [[ -n $shown_stream ]]; then log "switch to android: not available on the TV stream"
           else log "switch to android"; [[ -n $shown ]] && app android "$shown"; fi ;;
-        linux) log "switch to linux"; [[ -n $shown ]] && show_linux "$shown" ;;
+        linux)
+          if [[ -n $shown ]]; then log "switch to linux"; show_linux "$shown"
+          else   # no monitor: the phone's own screen ("Linux Desktop" tapped there)
+            log "Linux on the phone screen"
+            "$HERE/desktop.sh" start >> "$LOG" 2>&1
+            app linux 0
+            idle_checked=$(date +%s)   # just used: give it the full idle time
+          fi ;;
         check) ;;   # stream.py: a TV connected or left, look at the displays now
         play\ *) read -r _ url start <<< "$line"; play_video "$url" "$start" ;;
         *) log "ignored command: $line" ;;
@@ -205,6 +231,7 @@ case "${1:-status}" in
   stop)
     running && kill "$(cat "$PIDFILE")"; rm -f "$PIDFILE"
     [[ -f $STATE/stream.pid ]] && kill "$(cat "$STATE/stream.pid")" 2>/dev/null; rm -f "$STATE/stream.pid"
+    [[ -f $STATE/request.pid ]] && kill "$(cat "$STATE/request.pid")" 2>/dev/null; rm -f "$STATE/request.pid"
     for f in "$SERVICES"/*.sh; do [[ -x $f ]] && "$f" stop > /dev/null 2>&1; done
     echo "dockstationd stopped" ;;
   status)

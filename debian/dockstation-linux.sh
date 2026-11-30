@@ -41,7 +41,8 @@ apt-get install -y --no-install-recommends python3 python3-xlib >/dev/null
 # Sound: panel icon to pick the output (Android output / Phone speaker) and volume; full mixer.
 apt-get install -y --no-install-recommends xfce4-pulseaudio-plugin pavucontrol >/dev/null
 # playerctl: dockstationd pauses media players (Brave, video players) when the monitor is unplugged.
-apt-get install -y --no-install-recommends playerctl >/dev/null
+# xprintidle: dockstationd stops an unused desktop (no monitor, no input for a while).
+apt-get install -y --no-install-recommends playerctl xprintidle >/dev/null
 # "Play in video player" (Ctrl+Alt+P): reads the browser tab's address, hands it to mpv on the
 # Termux side (hardware decoding, smooth 1080p60; the browser in proot manages ~16 fps on YouTube).
 apt-get install -y --no-install-recommends xdotool xclip x11-utils libnotify-bin >/dev/null

@@ -27,8 +27,15 @@ apt-get install -y code git
 echo "== proot launcher"
 # --no-sandbox            proot cannot provide the namespaces Chromium/Electron's sandbox needs
 # --password-store=basic  no system keyring here; VS Code keeps its secrets in its own store
+# With the phone's GPU set up (debian/gpu-turnip.sh), VS Code draws through Vulkan on it like
+# Brave (debian/apps/brave.sh: same flags, same reason for CPU rasterization).
 cat > /usr/local/bin/code <<'SH'
 #!/bin/sh
+# Dockstation (debian/apps/vscode.sh). DOCKSTATION_NO_GPU=1: without the phone's GPU.
+if [ -x /usr/local/bin/turnip ] && [ -z "${DOCKSTATION_NO_GPU:-}" ]; then
+  exec /usr/local/bin/turnip /usr/bin/code --no-sandbox --password-store=basic \
+    --ignore-gpu-blocklist --use-angle=vulkan --disable-gpu-rasterization "$@"
+fi
 exec /usr/bin/code --no-sandbox --password-store=basic "$@"
 SH
 chmod 755 /usr/local/bin/code

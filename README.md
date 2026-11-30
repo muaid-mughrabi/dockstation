@@ -30,6 +30,8 @@ and the file manager — overlapping, resizable windows.*
 | Switch back to Linux | On Android's monitor desktop, open the app drawer (round button) → **Linux Desktop**. |
 | Play sound on the phone instead of the monitor | Click the sound icon in Linux's panel and pick **Phone speaker** (or **Android output** for the monitor, Bluetooth or headphones). The phone speaker's loudness follows Android's **alarm volume** (Android mutes media on the speaker while a monitor is connected). |
 | Install VS Code | `android/termux.sh 'proot-distro login --isolated --shared-tmp -e LINUX_USER=<user> debian -- bash -s < ~/dockstation/apps/vscode.sh'` |
+| Use Linux on the phone itself | Tap **Linux Desktop** on the phone. It starts Linux if it was stopped (a few seconds; Termux:X11 says "Not connected" meanwhile) and shows the desktop on the phone screen. |
+| Open Linux files in Android apps | Tap **Linux files** → **Linux**. See [Linux files on Android](#linux-files-on-android). |
 | Stop using the monitor | Unplug. Playing media pauses (like unplugging headphones); Linux keeps running with apps open; the phone returns to its home screen. |
 | After a phone reboot | Nothing: the Dockstation app opens Termux once at boot, which starts everything. |
 
@@ -108,10 +110,12 @@ current `yt-dlp` (`pip install -U yt-dlp`) in Termux.
 
 ## Linux files on Android
 
-Android's built-in Files app shows Termux in its sidebar (☰); there, **Linux** is your Linux home
-folder (a link made by `install-desktop.sh`). Some phones hide that app behind their own file
-manager, which cannot show Termux; the "open file" screen of any app is the same view. Open, edit or share Linux files with Android apps; VS Code and the
-other Linux programs see the same files. (Termux's search in Files does not look inside it.)
+The app's **Linux files** icon opens Android's built-in Files app on Termux's files; there,
+**Linux** is your Linux home folder (a link made by `install-desktop.sh`). The same view is in the
+"open file" screen of any app (☰ → Termux → Linux); some phones give the Files app no icon of its
+own, and makers' file managers cannot show Termux. Open, edit or share Linux files with Android
+apps; VS Code and the other Linux programs see the same files. (Termux's search in Files does not
+look inside it.)
 
 ## Always on (Linux in the background)
 
@@ -122,7 +126,8 @@ stay up all the time, with the screen off and nothing plugged in, for servers ot
 keeps it running. Undocked, the phone's CPU may sleep; a line `# awake-when-busy` keeps it awake only
 while the script's `busy` says it is working (e.g. an agent running a task), `# keep-awake` always
 (costs battery). `echo 10 > ~/.dockstation/desktop-idle-minutes` stops the desktop (XFCE and its apps)
-10 minutes after the monitor is unplugged, which frees memory; services keep running.
+once nobody used it for 10 minutes: no monitor, no touch, key or mouse input, nothing playing. That
+frees memory and battery; services keep running, and **Linux Desktop** starts it again.
 On RedMagic/ZTE phones also set Settings › Battery › **Apps AI-control** › Termux, Termux:X11 and
 Dockstation to *Allowed* (auto-start, secondary launch, background running), or the phone stops
 Termux a few minutes after the screen locks. `~/.dockstation/hostname` gives Linux a hostname
@@ -140,6 +145,7 @@ other than "localhost".
 
  Termux:  dockstationd ── watches for the monitor (cmd display), starts the desktop, keeps sshd up,
                      │    takes "switch" requests from Linux via /tmp/dockstation.cmd (FIFO)
+                     │    and from the app via request.py (127.0.0.1:47813, token)
                      └─▶ am broadcast ─▶ Dockstation app (app/)
                                           ├─ opens Linux or Android on the monitor
                                           ├─ opens Termux at boot (starts dockstationd)
@@ -195,6 +201,7 @@ other than "localhost".
 | `tv/` | TV | Dockstation Screen: shows the TV stream, sends the TV's keyboard and mouse (built by `app/build.sh ../tv dockstation-tv`) |
 | `termux/stream.py` | Phone (Termux) | TV stream relay: starts the virtual screen (scrcpy server via the phone's own Wireless debugging), passes video, sound and input |
 | `termux/dockstationd.sh` | Phone (Termux) | Monitor detection, desktop start, sshd, switch requests |
+| `termux/request.py` | Phone (Termux) | Requests from the app (start Linux on the phone), passed to dockstationd |
 | `termux/desktop.sh` | Phone (Termux) | `start` / `stop` / `status` of X, audio, VirGL, input receiver and XFCE |
 | `termux/x11.sh`, `termux/x11-prefs.sh` | Phone (Termux) | X server; Termux:X11 preferences |
 | `termux/install-desktop.sh` | Phone (Termux) | Install the Debian container and provision it |

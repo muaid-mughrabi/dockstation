@@ -581,3 +581,23 @@ nested in Termux:X11:
   (`com.google.android.documentsui`) has no icon; ZTE's file manager cannot show Termux. It opens
   through an intent: `am start -a android.intent.action.VIEW -t vnd.android.document/root -d
   content://com.android.externalstorage.documents/root/primary`, or from any app's "open file".
+
+## 30. "Not connected" on the phone; an idle rule by use, not by unplugging; VS Code on the GPU
+
+- **Symptom:** "Linux Desktop" tapped on the phone showed Termux:X11's "Not connected". The desktop
+  had been stopped 10 minutes after unplugging (section 27), and nothing could start it again: the
+  app can only open screens, and the Play Store Termux takes no commands from apps.
+- **A way from the app to Termux:** `termux/request.py` (started by dockstationd) listens on
+  127.0.0.1:47813 for one line "token command" (the input token the app already has) and passes
+  allowed commands to dockstationd's FIFO. 47812 was taken (the phone-speaker audio). App 0.17
+  sends `linux` when "Linux Desktop" is tapped on the phone; without a monitor dockstationd starts
+  the desktop and shows it on display 0.
+- **Idle rule:** stopping "10 minutes after unplugging" also hit someone using Linux on the phone.
+  Now: no monitor, X idle for the whole time (`xprintidle`: touch, keys and mouse reset it), no
+  MPRIS player playing, no mpv. Checked at most once a minute (one `in-session.sh` call).
+- **"Linux files" icon** (app 0.17): this phone's built-in Files app has no icon. It opens only
+  roots by intent (a VIEW of the Linux folder's document URI fell back to Downloads), so the icon
+  opens the Termux root, one tap from Linux.
+- **VS Code on the GPU:** its launcher gets the same Turnip + ANGLE/Vulkan + CPU rasterization as
+  Brave (its CLI warns the flags are unknown "but still passed to Electron/Chromium"). The GPU
+  process opens `/dev/kgsl-3d0`; no garbage at the edges.
