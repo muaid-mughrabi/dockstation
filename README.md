@@ -34,6 +34,7 @@ and the file manager — overlapping, resizable windows.*
 | Install Blender | Needs the GPU step first (see `AGENTS.md`): `android/termux.sh 'proot-distro login --isolated --shared-tmp debian -- bash -s < ~/dockstation/apps/blender.sh'` |
 | Install VS Code | `android/termux.sh 'proot-distro login --isolated --shared-tmp -e LINUX_USER=<user> debian -- bash -s < ~/dockstation/apps/vscode.sh'` |
 | Use Linux on the phone itself | Tap **Dockstation** on the phone (no monitor connected). It starts Linux if it was stopped (a few seconds; Termux:X11 says "Not connected" meanwhile) and shows the desktop on the phone screen. Touch works directly (tap where you mean). One key row at the bottom: **keyboard** (opens Android's keyboard, which types into Linux), Esc, Tab, Ctrl, Alt, arrows (swipe up on them for Home, PgUp, PgDn, End). Swipe down to hide or show the row. The bar's **TOUCH** key switches between touch (tap = click where you tap, touch and move = drag) and a pointer you steer like on a touchpad (remembered; swipe up on it for Termux:X11's preferences). |
+| Show Linux on a Chromecast | Long-press **Dockstation** → **Cast to TV** (no monitor connected; the phone and the Chromecast on the same Wi-Fi). Linux switches to 1920×1080 and plays on the TV with sound; the phone shows it small and stays its touch screen and keyboard. **Cast to TV** again stops it (Linux goes back to the phone's size, sound to its previous output). See [Chromecast](#wireless-instead-of-usb-c). |
 | Open Linux files in Android apps | Long-press the **Dockstation** icon → **Linux files** → **Linux**. See [Linux files on Android](#linux-files-on-android). |
 | Stop using the monitor | Unplug. Playing media pauses (like unplugging headphones); Linux keeps running with apps open; the phone returns to its home screen. |
 | After a phone reboot | Nothing: the Dockstation app opens Termux once at boot, which starts everything. |
@@ -100,8 +101,17 @@ monitor, and Dockstation detects it too (`type WIFI`): start it from Android's *
 display** settings with a Miracast receiver (many smart TVs, a Windows PC's "Wireless Display" app,
 dongles). But the receiver picks the resolution: the TV tested here announces 640×480 as its
 preferred mode and the phone follows, so the desktop was blurry and oversized. Expect some lag too.
-**Chromecast / Google Cast is not Miracast**: it only mirrors the phone screen and cannot be a
-separate desktop.
+
+**Chromecast (Cast to TV).** Long-press the **Dockstation** icon → **Cast to TV** (again: stop). The
+phone finds the Chromecast on the Wi-Fi and plays the Linux desktop on it at 1920×1080, with
+sound; the phone shows the same desktop small and is its touch screen and keyboard (or use a
+Bluetooth keyboard and mouse). Nothing is installed on the TV and no Google registration is
+needed: the Chromecast's built-in mirroring receiver (what Chrome's *Cast tab* uses) receives a
+stream from Google's [Open Screen](https://chromium.googlesource.com/openscreen) sender (BSD), which
+runs in Linux on the phone, captures the X screen and the "TV" sound output and encodes them on
+the CPU (VP8, Opus). Measured: ~17–19 fps at 1920×1080, ~0.16 s from phone to TV. Not while a
+monitor is connected. Installed separately (a computer with Docker builds the sender):
+`debian/cast/build.sh --install`, see `AGENTS.md`. *(New: tested with one Chromecast.)*
 
 ## Smooth YouTube
 
@@ -193,6 +203,7 @@ other than "localhost".
 | Phone usable while docked; keyboard/mouse stay on Linux | done |
 | Android interference: edge bars, keyboard toolbar, system shortcuts, caption bar | done |
 | Wireless display (Miracast) detection | done (untested) |
+| Cast to TV (Chromecast, no TV app, sound) | done (one Chromecast tested) |
 | GPU acceleration: Turnip/Zink (Brave by default), VirGL per app | done (Turnip optional, ~30 min build) |
 | Scaling/theme, keyboard layout, phone storage in Linux, more apps | planned |
 
@@ -204,7 +215,9 @@ other than "localhost".
 | `tv/` | TV | Dockstation Screen: shows the TV stream, sends the TV's keyboard and mouse (built by `app/build.sh ../tv dockstation-tv`) |
 | `termux/stream.py` | Phone (Termux) | TV stream relay: starts the virtual screen (scrcpy server via the phone's own Wireless debugging), passes video, sound and input |
 | `termux/dockstationd.sh` | Phone (Termux) | Monitor detection, desktop start, sshd, switch requests |
-| `termux/request.py` | Phone (Termux) | Requests from the app (start Linux on the phone), passed to dockstationd |
+| `termux/request.py` | Phone (Termux) | Requests from the app (start Linux on the phone, Cast to TV), passed to dockstationd |
+| `termux/cast.sh`, `termux/cast.py` | Phone (Termux) | Cast to TV: find Chromecasts (mDNS), start/stop the sender, the "TV" sound output |
+| `debian/cast/` | Computer (Docker) → Debian | Cast sender: Open Screen pinned + `openscreen-live.patch` (live screen and sound), cross-built for arm64 |
 | `termux/desktop.sh` | Phone (Termux) | `start` / `stop` / `status` of X, audio, VirGL, input receiver and XFCE |
 | `termux/x11.sh`, `termux/x11-prefs.sh` | Phone (Termux) | X server; Termux:X11 preferences |
 | `termux/install-desktop.sh` | Phone (Termux) | Install the Debian container and provision it |

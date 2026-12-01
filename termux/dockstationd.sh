@@ -5,11 +5,14 @@
 #   - monitor unplugged    -> pause media, go home; stop the desktop once unused, if configured
 #   - "Linux Desktop" tapped on the phone (app -> request.py) -> start the desktop if stopped
 #   - TV stream (stream.py): its virtual screen counts as a monitor while a TV is connected
+#   - Cast to TV (the icon's long-press menu -> request.py -> "cast"): Linux at 1920x1080 on a
+#     Chromecast (cast.sh), the phone as its touch screen and keyboard; again: stop
 #   - keeps sshd, the stream relay and your always-on services (~/.dockstation/services) running
 #   - takes commands from the Linux desktop through a FIFO in the shared tmp dir:
 #       echo android > /tmp/dockstation.cmd     (inside Debian; see /usr/local/bin/dockstation)
 #       play <url> <seconds>: the video in mpv on X, with the phone's hardware decoder
 #       touchmode: Linux on the phone screen: touch <-> pointer
+#       cast: start or stop casting Linux to a Chromecast
 #
 #   dockstationd.sh ensure    start in the background unless already running (used by ~/.bashrc)
 #   dockstationd.sh stop | status | run
@@ -77,14 +80,18 @@ phone_keys() {   # the key bar (x11-prefs.sh's KEYS) with the mode key named aft
   [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && label=POINTER
   sed -n "s/^KEYS=\"\(.*\)\"\$/\1/p" "$HERE/x11-prefs.sh" | sed "s/display: 'TOUCH'/display: '$label'/"
 }
-x11_profile() {   # phone | monitor
+x11_profile() {   # phone | monitor | cast
   [[ $1 == "${x11_profile_now:-}" ]] && return 0
-  if [[ $1 == phone ]]; then
-    x11_set showAdditionalKbd true additionalKbdVisible true touchMode "$(phone_touch_mode)" \
-      extra_keys_config "$(phone_keys)"
-  else
-    x11_set showAdditionalKbd false touchMode 1
-  fi || return 0   # Termux:X11 missing or not answering: try again at the next change
+  case $1 in
+    phone)
+      x11_set showAdditionalKbd true additionalKbdVisible true touchMode "$(phone_touch_mode)" \
+        displayResolutionMode native extra_keys_config "$(phone_keys)" ;;
+    cast)   # Linux at the TV's size; the phone shows it small and stays its touch screen and keys
+      x11_set showAdditionalKbd true additionalKbdVisible true touchMode "$(phone_touch_mode)" \
+        displayResolutionMode custom displayResolutionCustom 1920x1080 adjustResolution false \
+        extra_keys_config "$(phone_keys)" ;;
+    *) x11_set showAdditionalKbd false touchMode 1 displayResolutionMode native ;;
+  esac || return 0   # Termux:X11 missing or not answering: try again at the next change
   x11_profile_now=$1
   log "Termux:X11 set up for the $1"
 }
@@ -109,7 +116,7 @@ reveal_pointer() {   # $1 = monitor display; at most every 5 s
   ) > /dev/null 2>&1 &
 }
 toggle_touch_mode() {   # "touchmode": only for the phone screen (a monitor has a real mouse)
-  [[ ${x11_profile_now:-} == phone ]] || { log "touchmode: only for Linux on the phone screen"; return; }
+  [[ ${x11_profile_now:-} == phone || ${x11_profile_now:-} == cast ]] || { log "touchmode: only for Linux on the phone screen"; return; }
   local next=pointer; [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && next=direct
   echo "$next" > "$STATE/phone-touch"
   x11_set touchMode "$(phone_touch_mode)" extra_keys_config "$(phone_keys)"   # the key shows the mode
@@ -118,6 +125,40 @@ toggle_touch_mode() {   # "touchmode": only for the phone screen (a monitor has 
   ( timeout 20 "$HERE/in-session.sh" "notify-send -t 2500 -i input-touchpad '$title' '$msg'" \
       > /dev/null 2>&1 & )
   log "touch on the phone screen: $next"
+}
+notify() {   # title message — a notification on the Linux desktop (in the background)
+  local t=${1//\'/} m=${2//\'/}   # inside single quotes below
+  ( timeout 20 "$HERE/in-session.sh" "notify-send -t 4000 -i video-display '$t' '$m'" \
+      > /dev/null 2>&1 & )
+}
+# Cast to TV ("cast"): only without a monitor (the monitor would take Linux's size back).
+toggle_cast() {
+  if "$HERE/cast.sh" status; then stop_cast "stopped"; notify "Casting stopped" ""; return; fi
+  if [[ -n $shown ]]; then
+    log "cast: not while a monitor is connected"; notify "Cast to TV" "Unplug the monitor first"; return
+  fi
+  "$HERE/cast.sh" installed || { log "cast: the sender is not installed (debian/cast/build.sh)"; return; }
+  "$HERE/desktop.sh" start >> "$LOG" 2>&1
+  local ip name
+  read -r ip name < <("$HERE/cast.sh" find 2>> "$LOG" | head -1)
+  if [[ -z ${ip:-} ]]; then
+    log "cast: no Chromecast found on the Wi-Fi"
+    x11_profile phone; app linux 0
+    notify "Cast to TV" "No Chromecast found on this Wi-Fi"
+    return
+  fi
+  x11_profile cast
+  app linux 0   # the phone shows Linux too: its touch screen and keyboard
+  "$HERE/cast.sh" start "$ip" "$name" >> "$LOG" 2>&1
+  casting=1
+  log "casting to $ip ($name)"
+  notify "Casting to $name" "Pick Cast to TV again to stop"
+}
+stop_cast() {   # why
+  "$HERE/cast.sh" stop >> "$LOG" 2>&1
+  casting=""
+  log "cast $1"
+  [[ -z $shown ]] && x11_profile phone
 }
 ensure_sshd_config() {
   # OpenSSH 9.8+ "PerSourcePenalties" blocks an address for up to 10 minutes after connections
@@ -233,8 +274,10 @@ run() {
   [[ -p $FIFO ]] || { rm -f "$FIFO"; mkfifo -m 600 "$FIFO"; }
   exec 3<> "$FIFO"          # read-write: opening never blocks, and writers never see "no reader"
   local shown="" shown_stream="" missing=0 line undocked_since idle_checked=0 x11_profile_now="" revealed_at=0
+  local casting=""
   undocked_since=$(date +%s)   # until a monitor appears
-  [[ -n $(external_display) ]] || x11_profile phone
+  if "$HERE/cast.sh" status; then casting=1; x11_profile cast   # casting went on while restarted
+  elif [[ -z $(external_display) ]]; then x11_profile phone; fi
   while true; do
     ensure_sshd
     ensure_stream
@@ -246,6 +289,7 @@ run() {
       shown_stream=""
       [[ -f $STATE/stream.display && $(< "$STATE/stream.display") == "$d" ]] && shown_stream=1
       log "monitor connected (display $d${shown_stream:+, TV stream}): starting desktop"
+      [[ -n $casting ]] && stop_cast "stopped: a monitor was connected"
       "$HERE/desktop.sh" start >> "$LOG" 2>&1
       x11_profile monitor
       show_linux "$d"
@@ -268,8 +312,12 @@ run() {
       missing=0
       undocked_since=$(date +%s)
     fi
-    update_wake_lock "$([[ -n $shown ]] && echo 1)"
-    desktop_idle_check "$undocked_since"
+    # Casting ended by itself (the TV switched off or another phone cast to it).
+    if [[ -n $casting ]] && ! "$HERE/cast.sh" status; then
+      stop_cast "ended (the TV left; see ~/.dockstation/cast.log)"; notify "Casting ended" ""
+    fi
+    update_wake_lock "$([[ -n $shown || -n $casting ]] && echo 1)"
+    [[ -n $casting ]] || desktop_idle_check "$undocked_since"
     if read -r -t "$POLL_SECONDS" -u 3 line; then
       case $line in
         android)
@@ -282,12 +330,13 @@ run() {
           else   # no monitor: the phone's own screen ("Linux Desktop" tapped there)
             log "Linux on the phone screen"
             "$HERE/desktop.sh" start >> "$LOG" 2>&1
-            x11_profile phone
+            x11_profile "$([[ -n $casting ]] && echo cast || echo phone)"
             app linux 0
             idle_checked=$(date +%s)   # just used: give it the full idle time
           fi ;;
         check) ;;   # stream.py: a TV connected or left, look at the displays now
         touchmode) toggle_touch_mode ;;
+        cast) toggle_cast ;;
         reveal) [[ -n $shown && -z $shown_stream ]] && reveal_pointer "$shown" ;;   # the app took the mouse
         play\ *) read -r _ url start <<< "$line"; play_video "$url" "$start" ;;
         *) log "ignored command: $line" ;;
@@ -306,6 +355,7 @@ case "${1:-status}" in
     running && kill "$(cat "$PIDFILE")"; rm -f "$PIDFILE"
     [[ -f $STATE/stream.pid ]] && kill "$(cat "$STATE/stream.pid")" 2>/dev/null; rm -f "$STATE/stream.pid"
     [[ -f $STATE/request.pid ]] && kill "$(cat "$STATE/request.pid")" 2>/dev/null; rm -f "$STATE/request.pid"
+    "$HERE/cast.sh" status && "$HERE/cast.sh" stop
     for f in "$SERVICES"/*.sh; do [[ -x $f ]] && "$f" stop > /dev/null 2>&1; done
     echo "dockstationd stopped" ;;
   status)

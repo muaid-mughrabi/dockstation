@@ -152,6 +152,18 @@ It asks for the phone's pairing port and code (or set `DOCKSTATION_PAIR="<port> 
 shows the Linux desktop within ~15 s; a keyboard and mouse plugged into the TV control it.
 Wireless debugging must stay on for the stream (Android may turn it off on another Wi-Fi network).
 
+### 12. Optional: Cast to TV (Chromecast)
+The Linux desktop on a Chromecast on the same Wi-Fi: nothing to install on the TV, no Wireless
+debugging. Needs Docker on the computer (Docker Desktop on a Mac); the first build downloads ~3 GB
+and takes 20–40 minutes (kept in the Docker volume `dockstation-cast` for rebuilds).
+```
+debian/cast/build.sh --install
+```
+**Verify:** it ends with `installed` and `libraries ok`; on the phone (no monitor), long-press
+**Dockstation** → **Cast to TV**: within ~10 s the TV shows the Linux desktop at 1920×1080, and
+`android/termux.sh '~/dockstation/cast.sh status && echo casting'` prints `casting`. The log is
+`~/.dockstation/cast.log`. **Cast to TV** again stops it.
+
 ## Checking state
 
 | What | Command |

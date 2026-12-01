@@ -4,4 +4,5 @@
     <string name="shortcut_files">Linux files</string>
     <string name="shortcut_desktop">Linux desktop</string>
     <string name="shortcut_touchpad">Touchpad</string>
+    <string name="shortcut_cast">Cast to TV</string>
 </resources>

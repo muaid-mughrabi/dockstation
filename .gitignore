@@ -4,3 +4,5 @@
 # Local scratch
 .DS_Store
 /tmp/
+# Cast sender build output (debian/cast/build.sh)
+/debian/cast/out/

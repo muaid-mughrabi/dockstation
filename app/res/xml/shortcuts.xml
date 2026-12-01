@@ -31,4 +31,14 @@
             android:targetClass="app.dockstation.TouchpadActivity"
             android:targetPackage="app.dockstation" />
     </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_cast"
+        android:shortcutId="cast"
+        android:shortcutShortLabel="@string/shortcut_cast">
+        <intent
+            android:action="app.dockstation.CAST"
+            android:targetClass="app.dockstation.LinuxActivity"
+            android:targetPackage="app.dockstation" />
+    </shortcut>
 </shortcuts>

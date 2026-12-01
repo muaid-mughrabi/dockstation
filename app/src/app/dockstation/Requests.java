@@ -21,21 +21,33 @@ final class Requests {
     private Requests() {
     }
 
+    /** dockstationd's answer ("ok", "ok start", "no", ...; null if Termux did not answer). */
+    interface Reply {
+        void onReply(String reply);
+    }
+
     /** Sends in the background; failures are only logged (Termux not running, no token yet). */
     static void send(Context c, String command) {
+        send(c, command, null);
+    }
+
+    static void send(Context c, String command, Reply reply) {
         String token = Prefs.token(c);
         if (token == null) {
             Log.w(Screens.TAG, "request " + command + ": no token yet");
+            if (reply != null) reply.onReply(null);
             return;
         }
-        new Thread(new Sender(token + " " + command), "dockstation-request").start();
+        new Thread(new Sender(token + " " + command, reply), "dockstation-request").start();
     }
 
     private static final class Sender implements Runnable {
         private final String line;
+        private final Reply reply;
 
-        Sender(String line) {
+        Sender(String line, Reply reply) {
             this.line = line;
+            this.reply = reply;
         }
 
         @Override
@@ -46,12 +58,15 @@ final class Requests {
                 OutputStream out = s.getOutputStream();
                 out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
                 out.flush();
-                byte[] reply = new byte[8];
+                byte[] buffer = new byte[64];
                 InputStream in = s.getInputStream();
-                int n = in.read(reply);
-                Log.i(Screens.TAG, "request: " + (n > 0 ? new String(reply, 0, n, StandardCharsets.UTF_8).trim() : "no reply"));
+                int n = in.read(buffer);
+                String answer = n > 0 ? new String(buffer, 0, n, StandardCharsets.UTF_8).trim() : null;
+                Log.i(Screens.TAG, "request: " + (answer != null ? answer : "no reply"));
+                if (reply != null) reply.onReply(answer);
             } catch (IOException e) {
                 Log.w(Screens.TAG, "request failed: " + e);
+                if (reply != null) reply.onReply(null);
             }
         }
     }

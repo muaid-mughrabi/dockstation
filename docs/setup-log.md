@@ -759,3 +759,48 @@ as an extra that nothing depends on.
 - The 200% size was undone at the user's request: the enlarged picture made text visibly less sharp,
   even with `displayFilteringMode:nearest` (doubled pixels instead of smoothing). Linux is shown at
   the phone's full resolution again (`native`, `100`, `bilinear`); the one-row key bar stays.
+
+## 40. Cast to TV: Chromecast without a TV app or registration
+
+- Goal: our own stream on a Chromecast, nothing installed on the TV, no $5 Cast developer
+  registration (only needed for a custom receiver app). Way: the Chromecast's built-in mirroring
+  receiver (app `0F5096E8`, "Chrome Mirroring"), which takes a Cast Streaming session (RTP over
+  UDP, VP8/Opus, negotiated by OFFER/ANSWER on the Cast channel, TLS port **8009**) from any sender.
+  The sender: Google's Open Screen `cast_sender` (BSD), pinned and patched (`debian/cast/`).
+- First test from a Mac (Open Screen built there): the standalone sender defaults to port **8010**
+  (its own test receiver); a real Chromecast needs `<ip>:8009` (the error was just
+  `ConnectionFailed`, an `SSL_connect` "SYSCALL" from a refused TCP connect). A test video played
+  smoothly (user's eyes).
+- Patch (`openscreen-live.patch`): `live:<ffmpeg device>:<url>` opens an FFmpeg device instead of a
+  file (`live:x11grab::0`, `CAST_AUDIO=live:pulse:tv.monitor`); a thread reads, decodes and
+  converts (BGR0 → I420, fit into `CAST_SIZE`) and posts frames to the sender's task runner with
+  the current time as reference time; frames are dropped while more than two wait. Settings by
+  environment: `CAST_THREADS`, `CAST_DELAY_MS`, `CAST_SIZE`, `CAST_FPS`.
+- Build: Chromium's toolchain (clang, rust, gn) exists for x86-64 Linux and Mac hosts, not arm64
+  Linux, so `debian/cast/build.sh` cross-compiles in an x86-64 container against a Debian 13 arm64
+  sysroot made in an arm64 container. Sysroot gotchas: `usr/lib/linux` (the kernel headers in
+  `usr/include/aarch64-linux-gnu/asm` are links into it), `usr/lib/ld-linux-aarch64.so.1`, and the
+  `/etc/alternatives` links of libblas/liblapack. `use_glib=false` (no GLib in the sysroot).
+- Running it: only inside proot. This Termux (Play build) starts every program through Android's
+  linker (`/system/bin/linker64`), so a glibc program cannot run natively, neither through its own
+  loader (`Could not find a PHDR`: AT_PHDR points at the loader) nor with a patched interpreter
+  (Android's linker loads it: "TLS segment is underaligned ... for ARM64 Bionic").
+- **proot makes threads slow:** the first live test ran at 3 fps with 6–8 s delay, and the test
+  video the same. Measured with ffmpeg in proot: VP8 720p, 150 frames, 1 thread 3.2 s, 4 threads
+  18.3 s. With `CAST_THREADS=1`: 21.6 ms encode per frame, no late frames.
+- **SysV shared memory:** FFmpeg's x11grab asks for MIT-SHM; proot's SysV IPC emulation then fails
+  to start its helper (`error: expected absolute path: "--shm-helper"`) and takes the sender down.
+  `proot-distro login --no-sysvipc`: x11grab continues without shared memory (plain GetImage):
+  ~19 fps at 1112x2367, ~17–19 fps at 1920x1080.
+- Delay: the receiver buffers 400 ms by default; `CAST_DELAY_MS=150` gave 0.14–0.18 s end to end
+  (2 late frames of ~300) on home Wi-Fi.
+- Discovery (`cast.py`): mDNS `_googlecast._tcp.local` as a legacy unicast query (sent from an
+  ordinary port; answers come back unicast, so no multicast reception, which Android filters):
+  found the Chromecast in ~2 s from Termux.
+- Termux:X11 at the TV's size: `displayResolutionMode custom`, `displayResolutionCustom 1920x1080`,
+  `adjustResolution false` (one CHANGE_PREFERENCE broadcast; applied at once, also with the phone
+  in portrait). The phone and monitor profiles set `native` back.
+- Sound: a null sink `tv` ("TV (Chromecast)") made the default while casting, the sender records
+  its monitor. pactl gotcha: PulseAudio's own quotes must be inside the argument
+  (`"sink_properties='device.description=\"TV (Chromecast)\"'"`); bash-quoted the module failed
+  ("Module initialization failed").
