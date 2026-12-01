@@ -743,3 +743,7 @@ as an extra that nothing depends on.
   `enabled_accessibility_services` back), then show it again: it reconnected, X and XFCE kept
   running. Only shell can force-stop another app, so this is no fix for the app. Direct touch stays
   out; TOUCH = simulated touchscreen.
+- **A swipe on the phone instead (user's idea):** direct touch on the phone (pointer off), switch to
+  trackpad while Linux is still on the phone, one swipe on the phone, then Linux to the monitor: the
+  pointer was visible there (user's eyes; reveal off). A real touch in trackpad mode is the input
+  Termux:X11 waits for, and the state survives the move between displays.
