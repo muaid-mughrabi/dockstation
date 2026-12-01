@@ -1,5 +1,5 @@
 diff --git a/cast/standalone_common/ffmpeg_glue.cc b/cast/standalone_common/ffmpeg_glue.cc
-index 5a9e4f4..091b4e0 100644
+index 5a9e4f4..cc62cd7 100644
 --- a/cast/standalone_common/ffmpeg_glue.cc
 +++ b/cast/standalone_common/ffmpeg_glue.cc
 @@ -4,6 +4,13 @@
@@ -16,7 +16,7 @@ index 5a9e4f4..091b4e0 100644
  #include <libavcodec/version.h>
  
  #include "util/osp_logging.h"
-@@ -14,6 +21,32 @@ namespace internal {
+@@ -14,6 +21,35 @@ namespace internal {
  
  AVFormatContext* CreateAVFormatContextForFile(const char* path) {
    AVFormatContext* format_context = nullptr;
@@ -31,6 +31,9 @@ index 5a9e4f4..091b4e0 100644
 +    const size_t colon = url.find(':');
 +    const std::string device = url.substr(0, colon);
 +    url = colon == std::string::npos ? "" : url.substr(colon + 1);
++    if (device == "xshm") {
++      return nullptr;  // Not FFmpeg: SimulatedCapturer's own X capture (XshmGrabber).
++    }
 +    input_format = av_find_input_format(device.c_str());
 +    if (!input_format) {
 +      OSP_LOG_ERROR << "No FFmpeg input device " << device;
@@ -49,7 +52,7 @@ index 5a9e4f4..091b4e0 100644
  #if LIBAVCODEC_VERSION_MAJOR < 59
  #pragma GCC diagnostic push
  #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-@@ -21,7 +54,9 @@ AVFormatContext* CreateAVFormatContextForFile(const char* path) {
+@@ -21,7 +57,9 @@ AVFormatContext* CreateAVFormatContextForFile(const char* path) {
  #pragma GCC diagnostic pop
  #endif  // LIBAVCODEC_VERSION_MAJOR < 59
  
@@ -60,7 +63,7 @@ index 5a9e4f4..091b4e0 100644
    if (result < 0) {
      OSP_LOG_ERROR << "Cannot open " << path << ": " << AvErrorToString(result);
      return nullptr;
-@@ -38,6 +73,10 @@ AVFormatContext* CreateAVFormatContextForFile(const char* path) {
+@@ -38,6 +76,14 @@ AVFormatContext* CreateAVFormatContextForFile(const char* path) {
  
  }  // namespace internal
  
@@ -68,19 +71,26 @@ index 5a9e4f4..091b4e0 100644
 +  return strncmp(path, "live:", 5) == 0;
 +}
 +
++bool IsXshmPath(const char* path) {
++  return strncmp(path, "live:xshm:", 10) == 0;
++}
++
  std::string AvErrorToString(int error_num) {
    std::string out(AV_ERROR_MAX_STRING_SIZE, '\0');
    av_make_error_string(data(out), out.length(), error_num);
 diff --git a/cast/standalone_common/ffmpeg_glue.h b/cast/standalone_common/ffmpeg_glue.h
-index 52e0a47..65f7162 100644
+index 52e0a47..9b5b1e6 100644
 --- a/cast/standalone_common/ffmpeg_glue.h
 +++ b/cast/standalone_common/ffmpeg_glue.h
-@@ -69,6 +69,9 @@ DEFINE_AV_UNIQUE_PTR(AVCodecParserContext, av_parser_init, av_parser_close(obj))
+@@ -69,6 +69,12 @@ DEFINE_AV_UNIQUE_PTR(AVCodecParserContext, av_parser_init, av_parser_close(obj))
  
  // The av_err2str macro uses a compound literal, which is a C99-only feature.
  // So instead, we roll our own here.
 +// True for "live:<device>:<url>" (see CreateAVFormatContextForFile()).
 +bool IsLivePath(const char* path);
++
++// "live:xshm:<display>": the X screen through MIT-SHM 1.2 (see simulated_capturer.cc).
++bool IsXshmPath(const char* path);
 +
  std::string AvErrorToString(int error_num);
  
@@ -149,20 +159,25 @@ index 9453870..97ea41a 100644
    // "file not found" errors. However, if only one track fails, then keep
    // going.
 diff --git a/cast/standalone_sender/simulated_capturer.cc b/cast/standalone_sender/simulated_capturer.cc
-index 4ec6750..c8c1171 100644
+index 4ec6750..872e04a 100644
 --- a/cast/standalone_sender/simulated_capturer.cc
 +++ b/cast/standalone_sender/simulated_capturer.cc
-@@ -4,6 +4,9 @@
+@@ -4,6 +4,14 @@
  
  #include "cast/standalone_sender/simulated_capturer.h"
  
 +#include <stdio.h>
 +#include <stdlib.h>
++#include <sys/mman.h>
++#include <unistd.h>
++#include <xcb/shm.h>
++#include <xcb/xcb.h>
++#include <xcb/xfixes.h>
 +
  #include <libavformat/version.h>
  
  #include <algorithm>
-@@ -39,7 +42,9 @@ SimulatedCapturer::SimulatedCapturer(Environment& environment,
+@@ -39,7 +47,14 @@ SimulatedCapturer::SimulatedCapturer(Environment& environment,
        observer_(observer),
        packet_(MakeUniqueAVPacket()),
        decoded_frame_(MakeUniqueAVFrame()),
@@ -170,10 +185,15 @@ index 4ec6750..c8c1171 100644
 +      next_task_(environment.now_function(), environment.task_runner()),
 +      live_(IsLivePath(path)),
 +      task_runner_(environment.task_runner()) {
++  if (IsXshmPath(path)) {
++    live_thread_ = std::thread(
++        [this, display = std::string(path + 10)] { XshmLoop(display); });
++    return;
++  }
    if (!format_context_) {
      OnError("MakeUniqueAVFormatContext", AVERROR_UNKNOWN);
      return;  // Capturer is halted (unable to start).
-@@ -69,7 +74,9 @@ SimulatedCapturer::SimulatedCapturer(Environment& environment,
+@@ -69,7 +84,9 @@ SimulatedCapturer::SimulatedCapturer(Environment& environment,
    // actually silently freezes if this is 10 or more. Thus, 8 is used for the
    // max here, just to be safe.
    decoder_context_->thread_count =
@@ -184,7 +204,7 @@ index 4ec6750..c8c1171 100644
    const int params_result = avcodec_parameters_to_context(
        decoder_context_.get(),
        format_context_->streams[stream_index_]->codecpar);
-@@ -85,11 +92,132 @@ SimulatedCapturer::SimulatedCapturer(Environment& environment,
+@@ -85,11 +102,343 @@ SimulatedCapturer::SimulatedCapturer(Environment& environment,
      return;  // Capturer is halted (unable to start).
    }
  
@@ -297,6 +317,217 @@ index 4ec6750..c8c1171 100644
 +  return out;
 +}
 +
++namespace {
++
++// The X screen through MIT-SHM 1.2: the X server allocates the shared memory and passes its file
++// descriptor (no System V IPC, which proot cannot provide here), and each grab is one copy inside
++// the X server instead of the whole picture through the X socket. The pointer is drawn in from
++// XFixes (X does not include it in screen grabs).
++class XshmGrabber {
++ public:
++  explicit XshmGrabber(const std::string& display) {
++    conn_ = xcb_connect(display.empty() ? nullptr : display.c_str(), nullptr);
++    if (xcb_connection_has_error(conn_)) {
++      OSP_LOG_ERROR << "xshm: cannot connect to X display " << display;
++      return;
++    }
++    root_ = xcb_setup_roots_iterator(xcb_get_setup(conn_)).data->root;
++    xcb_xfixes_query_version_reply_t* fixes = xcb_xfixes_query_version_reply(
++        conn_, xcb_xfixes_query_version(conn_, 4, 0), nullptr);
++    xfixes_ = fixes != nullptr;
++    free(fixes);
++  }
++
++  ~XshmGrabber() {
++    Free();
++    if (conn_) {
++      xcb_disconnect(conn_);
++    }
++  }
++
++  bool ok() const { return conn_ && !xcb_connection_has_error(conn_); }
++
++  // The screen as a BGR0 frame pointing into the shared memory (valid until the next Grab()).
++  AVFrame* Grab() {
++    if (frames_++ % 30 == 0 || !mem_) {  // the screen size may change (casting, rotation)
++      xcb_get_geometry_reply_t* g =
++          xcb_get_geometry_reply(conn_, xcb_get_geometry(conn_, root_), nullptr);
++      if (!g) {
++        return nullptr;
++      }
++      const int w = g->width, h = g->height;
++      free(g);
++      if (w != w_ || h != h_ || !mem_) {
++        Free();
++        if (!Allocate(w, h)) {
++          return nullptr;
++        }
++      }
++    }
++    xcb_generic_error_t* error = nullptr;
++    xcb_shm_get_image_reply_t* image = xcb_shm_get_image_reply(
++        conn_,
++        xcb_shm_get_image(conn_, root_, 0, 0, w_, h_, ~0u,
++                          XCB_IMAGE_FORMAT_Z_PIXMAP, seg_, 0),
++        &error);
++    free(image);
++    if (error) {
++      free(error);
++      frames_ = 0;  // size changed under us: look again next time
++      return nullptr;
++    }
++    if (xfixes_) {
++      DrawCursor();
++    }
++    AVFrame* frame = av_frame_alloc();
++    frame->format = AV_PIX_FMT_BGR0;
++    frame->width = w_;
++    frame->height = h_;
++    frame->data[0] = mem_;
++    frame->linesize[0] = w_ * 4;
++    return frame;
++  }
++
++ private:
++  bool Allocate(int w, int h) {
++    const uint32_t size = static_cast<uint32_t>(w) * h * 4;
++    seg_ = xcb_generate_id(conn_);
++    xcb_shm_create_segment_reply_t* reply = xcb_shm_create_segment_reply(
++        conn_, xcb_shm_create_segment(conn_, seg_, size, 0), nullptr);
++    if (!reply) {
++      OSP_LOG_ERROR << "xshm: the X server cannot create a shared segment";
++      return false;
++    }
++    const int fd = xcb_shm_create_segment_reply_fds(conn_, reply)[0];
++    free(reply);
++    void* mem = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++    close(fd);
++    if (mem == MAP_FAILED) {
++      xcb_shm_detach(conn_, seg_);
++      OSP_LOG_ERROR << "xshm: mmap failed";
++      return false;
++    }
++    mem_ = static_cast<uint8_t*>(mem);
++    size_ = size;
++    w_ = w;
++    h_ = h;
++    OSP_LOG_INFO << "xshm: capturing " << w << "x" << h;
++    return true;
++  }
++
++  void Free() {
++    if (mem_) {
++      munmap(mem_, size_);
++      xcb_shm_detach(conn_, seg_);
++      mem_ = nullptr;
++    }
++  }
++
++  // Premultiplied ARGB cursor over the BGR0 (= little-endian 0x00RRGGBB) screen.
++  void DrawCursor() {
++    xcb_xfixes_get_cursor_image_reply_t* c = xcb_xfixes_get_cursor_image_reply(
++        conn_, xcb_xfixes_get_cursor_image(conn_), nullptr);
++    if (!c) {
++      return;
++    }
++    const uint32_t* src = xcb_xfixes_get_cursor_image_cursor_image(c);
++    const int left = c->x - c->xhot, top = c->y - c->yhot;
++    for (int cy = 0; cy < c->height; ++cy) {
++      const int y = top + cy;
++      if (y < 0 || y >= h_) {
++        continue;
++      }
++      uint32_t* row = reinterpret_cast<uint32_t*>(mem_ + static_cast<size_t>(y) * w_ * 4);
++      for (int cx = 0; cx < c->width; ++cx) {
++        const int x = left + cx;
++        const uint32_t p = src[cy * c->width + cx];
++        const uint32_t a = p >> 24;
++        if (x < 0 || x >= w_ || a == 0) {
++          continue;
++        }
++        const uint32_t d = row[x];
++        uint32_t out = 0;
++        for (int shift = 0; shift <= 16; shift += 8) {
++          const uint32_t s = (p >> shift) & 0xFF, b = (d >> shift) & 0xFF;
++          out |= std::min<uint32_t>(255, s + b * (255 - a) / 255) << shift;
++        }
++        row[x] = out;
++      }
++    }
++    free(c);
++  }
++
++  xcb_connection_t* conn_ = nullptr;
++  xcb_window_t root_ = 0;
++  xcb_shm_seg_t seg_ = 0;
++  uint8_t* mem_ = nullptr;
++  size_t size_ = 0;
++  int w_ = 0, h_ = 0;
++  bool xfixes_ = false;
++  int frames_ = 0;
++};
++
++}  // namespace
++
++void SimulatedCapturer::XshmLoop(std::string display) {
++  XshmGrabber grabber(display);
++  if (!grabber.ok()) {
++    PostLiveError("xcb_connect", AVERROR(ECONNREFUSED));
++    return;
++  }
++  const char* fps_env = getenv("CAST_FPS");
++  const int fps = std::max(1, fps_env ? atoi(fps_env) : 30);
++  const auto interval = std::chrono::microseconds(1000000 / fps);
++  auto next = std::chrono::steady_clock::now();
++  int failures = 0, grabbed = 0, dropped = 0;
++  double grab_ms = 0, convert_ms = 0;
++  auto report = next + std::chrono::seconds(10);
++  while (!live_stop_) {
++    std::this_thread::sleep_until(next);
++    const auto start = std::chrono::steady_clock::now();
++    next = std::max(next + interval, start);  // late: no burst to catch up
++    if (live_frames_queued_ >= 2) {  // the encoder is behind: skip this frame
++      ++dropped;
++      continue;
++    }
++    AVFrame* frame = grabber.Grab();
++    const auto grabbed_at = std::chrono::steady_clock::now();
++    if (!frame) {
++      if (++failures > 100) {
++        PostLiveError("xcb_shm_get_image", AVERROR(EIO));
++        return;
++      }
++      std::this_thread::sleep_for(std::chrono::milliseconds(50));
++      continue;
++    }
++    failures = 0;
++    frame = ConvertLiveFrame(frame);  // to I420 (a copy: the shared memory is reused)
++    const auto converted_at = std::chrono::steady_clock::now();
++    grab_ms += std::chrono::duration<double, std::milli>(grabbed_at - start).count();
++    convert_ms += std::chrono::duration<double, std::milli>(converted_at - grabbed_at).count();
++    ++grabbed;
++    if (converted_at >= report) {
++      OSP_LOG_INFO << "xshm: " << grabbed / 10.0 << " fps, grab " << grab_ms / grabbed
++                   << " ms, convert " << convert_ms / grabbed << " ms, skipped "
++                   << dropped << " (encoder behind)";
++      grabbed = dropped = 0;
++      grab_ms = convert_ms = 0;
++      report = converted_at + std::chrono::seconds(10);
++    }
++    if (!frame) {
++      continue;
++    }
++    ++live_frames_queued_;
++    task_runner_.PostTask([this, alive = alive_, frame]() mutable {
++      if (*alive) {
++        --live_frames_queued_;
++        OnLiveFrame(frame);
++      }
++      av_frame_free(&frame);
++    });
++  }
++}
++
 +void SimulatedCapturer::PostLiveError(const char* what, int av_errnum) {
 +  task_runner_.PostTask([this, alive = alive_, what, av_errnum] {
 +    if (*alive) {
@@ -319,7 +550,7 @@ index 4ec6750..c8c1171 100644
  void SimulatedCapturer::SetPlaybackRate(double rate) {
    playback_rate_is_non_zero_ = rate > 0;
 diff --git a/cast/standalone_sender/simulated_capturer.h b/cast/standalone_sender/simulated_capturer.h
-index 5dcb0bc..0878e8b 100644
+index 5dcb0bc..c3fe609 100644
 --- a/cast/standalone_sender/simulated_capturer.h
 +++ b/cast/standalone_sender/simulated_capturer.h
 @@ -7,11 +7,15 @@
@@ -338,13 +569,14 @@ index 5dcb0bc..0878e8b 100644
  #include "platform/api/time.h"
  #include "util/alarm.h"
  
-@@ -82,6 +86,13 @@ class SimulatedCapturer {
+@@ -82,6 +86,14 @@ class SimulatedCapturer {
        const AVRational& time_base);
  
   private:
 +  // Live devices (IsLivePath()): a thread reads and decodes (and, for video,
 +  // converts to I420 and scales down), and the main task runner delivers.
 +  void LiveLoop();
++  void XshmLoop(std::string display);
 +  AVFrame* ConvertLiveFrame(AVFrame* frame);
 +  void PostLiveError(const char* what, int av_errnum);
 +  void OnLiveFrame(AVFrame* frame);
@@ -352,7 +584,7 @@ index 5dcb0bc..0878e8b 100644
    // Reads the next frame from the file, sends it to the decoder, and schedules
    // a future ConsumeNextDecodedFrame() call to continue processing.
    void StartDecodingNextFrame();
-@@ -115,6 +126,14 @@ class SimulatedCapturer {
+@@ -115,6 +127,14 @@ class SimulatedCapturer {
    // Used to determine playback rate. Currently, we only support "playing"
    // at 1x speed, or "pausing" at 0x speed.
    bool playback_rate_is_non_zero_ = true;

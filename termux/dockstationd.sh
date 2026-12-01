@@ -80,17 +80,27 @@ phone_keys() {   # the key bar (x11-prefs.sh's KEYS) with the mode key named aft
   [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && label=POINTER
   sed -n "s/^KEYS=\"\(.*\)\"\$/\1/p" "$HERE/x11-prefs.sh" | sed "s/display: 'TOUCH'/display: '$label'/"
 }
+# A mouse while casting: the TV shows the pointer ~0.15 s late, so a slower pointer is easier to
+# aim (~/.dockstation/cast-pointer-speed, % of normal, default 60). Termux:X11's factor is the only
+# speed setting: it sends the mouse to X as positions (no X acceleration; X's own pointer control
+# is not implemented there: BadImplementation).
+cast_pointer_speed() {
+  local s; s=$(cat "$STATE/cast-pointer-speed" 2>/dev/null)
+  [[ $s =~ ^[0-9]+$ ]] && echo "$s" || echo 60
+}
 x11_profile() {   # phone | monitor | cast
   [[ $1 == "${x11_profile_now:-}" ]] && return 0
   case $1 in
     phone)
       x11_set showAdditionalKbd true additionalKbdVisible true touchMode "$(phone_touch_mode)" \
-        displayResolutionMode native extra_keys_config "$(phone_keys)" ;;
+        displayResolutionMode native capturedPointerSpeedFactor 100 \
+        extra_keys_config "$(phone_keys)" ;;
     cast)   # Linux at the TV's size; the phone shows it small and stays its touch screen and keys
       x11_set showAdditionalKbd true additionalKbdVisible true touchMode "$(phone_touch_mode)" \
         displayResolutionMode custom displayResolutionCustom 1920x1080 adjustResolution false \
-        extra_keys_config "$(phone_keys)" ;;
-    *) x11_set showAdditionalKbd false touchMode 1 displayResolutionMode native ;;
+        capturedPointerSpeedFactor "$(cast_pointer_speed)" extra_keys_config "$(phone_keys)" ;;
+    *) x11_set showAdditionalKbd false touchMode 1 displayResolutionMode native \
+         capturedPointerSpeedFactor 100 ;;
   esac || return 0   # Termux:X11 missing or not answering: try again at the next change
   x11_profile_now=$1
   log "Termux:X11 set up for the $1"

@@ -66,12 +66,13 @@ case "${1:-status}" in
     echo "$ip $name" > "$STATE/cast-target"
     echo "$(date '+%F %T') casting to $ip ($name)" >> "$LOG"
     # One encode thread (proot makes thread synchronisation very slow: 4 threads were 6x slower);
-    # 150 ms receiver buffer instead of 400 (fine on home Wi-Fi). No SysV shared memory: X screen
-    # grabs then use plain requests (proot's emulation of it fails to start here).
+    # 100 ms receiver buffer instead of 400 (home Wi-Fi; a mouse needs the pointer soon). The screen
+    # through MIT-SHM 1.2 (the X server passes the memory as a file descriptor; proot's System V
+    # shared memory, which FFmpeg's x11grab would use, fails here), 30 frames per second.
     setsid proot-distro login --isolated --shared-tmp --no-sysvipc debian -- \
-      env DISPLAY=:0 PULSE_SERVER=tcp:127.0.0.1 CAST_THREADS=1 CAST_DELAY_MS=150 \
-      CAST_AUDIO=live:pulse:tv.monitor CAST_SIZE=1920x1080 \
-      "$SENDER" "$ip:8009" live:x11grab::0 >> "$LOG" 2>&1 < /dev/null &
+      env DISPLAY=:0 PULSE_SERVER=tcp:127.0.0.1 CAST_THREADS=1 CAST_DELAY_MS=100 \
+      CAST_AUDIO=live:pulse:tv.monitor CAST_SIZE=1920x1080 CAST_FPS=30 \
+      "$SENDER" "$ip:8009" live:xshm::0 >> "$LOG" 2>&1 < /dev/null &
     echo $! > "$PIDFILE"
     ;;
   stop)

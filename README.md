@@ -109,8 +109,9 @@ Bluetooth keyboard and mouse). Nothing is installed on the TV and no Google regi
 needed: the Chromecast's built-in mirroring receiver (what Chrome's *Cast tab* uses) receives a
 stream from Google's [Open Screen](https://chromium.googlesource.com/openscreen) sender (BSD), which
 runs in Linux on the phone, captures the X screen and the "TV" sound output and encodes them on
-the CPU (VP8, Opus). Measured: ~17–19 fps at 1920×1080, ~0.16 s from phone to TV. Not while a
-monitor is connected. Installed separately (a computer with Docker builds the sender):
+the CPU (VP8, Opus). Measured: 30 fps at 1920×1080, ~0.1–0.15 s from phone to TV. A mouse moves
+slower while casting (60 %, easier to aim with the delay; `~/.dockstation/cast-pointer-speed`).
+Not while a monitor is connected. Installed separately (a computer with Docker builds the sender):
 `debian/cast/build.sh --install`, see `AGENTS.md`. *(New: tested with one Chromecast.)*
 
 ## Smooth YouTube

@@ -818,3 +818,19 @@ as an extra that nothing depends on.
   and cast.sh: shmget then fails normally and X programs draw without MIT-SHM. Restarting
   xfdesktop that way (`proot-distro login ... --no-sysvipc ... -- xfdesktop`) brought the
   wallpaper back without restarting the session.
+
+## 42. Cast to TV with a mouse: slower pointer, 30 fps
+
+- User: with a new Bluetooth mouse (Logitech Pebble M350s) the pointer was too sensitive, and the
+  delay made it hard to use.
+- The mouse reaches Linux through Termux:X11 (pointer capture on). Its X device "Lorie mouse" has
+  no acceleration property (Termux:X11 sends positions), and X's pointer control is not
+  implemented there (`xset m` → BadImplementation). The one setting is Termux:X11's
+  `capturedPointerSpeedFactor` (%): 60 while casting (`~/.dockstation/cast-pointer-speed`), 100 in
+  the phone and monitor profiles.
+- Receiver buffer 150 → 100 ms.
+- Frame rate: x11grab without shared memory managed ~17–19 fps at 1080p (the whole picture through
+  the X socket per frame). Termux:X11 has MIT-SHM **1.2**, where the X server allocates the segment
+  and passes a file descriptor (`ShmCreateSegment`): no System V IPC. The patch's own capture
+  (`live:xshm::0`, XFixes for the pointer): **30 fps** steady at 1920x1080, grab 1.5–2 ms, BGR0 →
+  I420 18 ms, no frames skipped for the encoder.
