@@ -9,7 +9,7 @@
 #   - takes commands from the Linux desktop through a FIFO in the shared tmp dir:
 #       echo android > /tmp/dockstation.cmd     (inside Debian; see /usr/local/bin/dockstation)
 #       play <url> <seconds>: the video in mpv on X, with the phone's hardware decoder
-#       touchmode: Linux on the phone screen: direct touch <-> pointer
+#       touchmode: Linux on the phone screen: touch <-> pointer
 #
 #   dockstationd.sh ensure    start in the background unless already running (used by ~/.bashrc)
 #   dockstationd.sh stop | status | run
