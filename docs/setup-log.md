@@ -726,3 +726,12 @@ when the app takes the mouse (request `reveal` via request.py, at most every 5 s
 after a real re-plug, and after the reproduced phone-touch sequence the pointer was visible. Needs
 Wireless debugging on; without it nothing changes. The app's status now shows the last mouse event
 (`mouse=...,last=<source>@<display>`).
+
+## 38. Touch on the phone without hiding the pointer
+
+Relying on Wireless debugging for the pointer (37) was not acceptable: without it the mouse could
+end up unusable. Test with the reveal switched off (`~/.dockstation/no-reveal`): Linux to the phone
+in "Simulated touchscreen" (`touchMode:2`), one touch, back to the monitor: the pointer stayed
+visible (user's eyes). With "Direct touch" (3) it disappeared in real use and in the reproduction.
+So TOUCH now means mode 2 (a touch is a click at that spot, touch and move drags); the reveal stays
+as an extra that nothing depends on.

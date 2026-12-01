@@ -60,7 +60,10 @@ show_linux() {   # display; retry until Linux really fills it (a re-plugged moni
 # Ctrl, Alt, Tab, arrows; its keyboard key opens Android's keyboard, which types into Linux; swipe
 # down hides or shows the bar) and the touch mode chosen with "touchmode" (~/.dockstation/phone-touch:
 # direct = tap where you mean, the default; pointer = steer a pointer like on a touchpad).
-phone_touch_mode() { [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && echo 1 || echo 3; }
+# Touch = Termux:X11's "Simulated touchscreen" (2: a touch is a mouse click/drag at that spot), not
+# "Direct touch" (3): after a direct touch Termux:X11 hides its pointer until it gets input of its own,
+# so a monitor plugged in afterwards showed no pointer at all (setup log 37/38).
+phone_touch_mode() { [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && echo 1 || echo 2; }
 touch_keys() {   # the key bar (x11-prefs.sh's KEYS) with the mode key named after the current mode
   local label=TOUCH keys
   [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && label=POINTER
@@ -81,13 +84,14 @@ x11_profile() {   # phone | monitor
   x11_profile_now=$1
   log "Termux:X11 set up for the $1"
 }
-# Termux:X11 hides its pointer after a direct touch on the phone and shows it again only after
-# input of its own: plugging in a monitor then left Linux there without a visible pointer (and the
-# mouse with the phone). A touch on the monitor fixes it, and only a real one does (an accessibility
-# gesture from the app never reached Termux:X11): two short swipes, out and back, through the
-# phone's own Wireless debugging, as the TV stream uses it. Without it: nothing happens.
+# Extra safety for the pointer on the monitor (the phone's touch mode no longer hides it, see
+# phone_touch_mode): a real touch on the monitor makes Termux:X11 show its pointer and takes the
+# focus there. Two short swipes, out and back, through the phone's own Wireless debugging, as the
+# TV stream uses it (an accessibility gesture from the app never reached Termux:X11). Without
+# Wireless debugging: nothing happens, and nothing depends on it.
 reveal_pointer() {   # $1 = monitor display; at most every 5 s
   local d=$1 now serial size x y
+  [[ -e $STATE/no-reveal ]] && return 0   # off (for tests: ~/.dockstation/no-reveal)
   now=$(date +%s)
   [[ -n $d ]] && (( now - ${revealed_at:-0} >= 5 )) || return 0
   revealed_at=$now

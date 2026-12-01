@@ -18,8 +18,8 @@ cat > /usr/local/bin/dockstation <<'SH'
 #   dockstation linux                 back to this Linux desktop
 #   dockstation play <url> [seconds]  play a web video (YouTube etc.) in mpv with the phone's
 #                                     hardware video decoder, optionally from a position
-#   dockstation touchmode             Linux on the phone screen: switch between direct touch
-#                                     (tap where you mean) and a pointer steered like a touchpad
+#   dockstation touchmode             Linux on the phone screen: switch between touch (tap where
+#                                     you mean) and a pointer steered like a touchpad
 FIFO=/tmp/dockstation.cmd                      # shared with Termux ($PREFIX/tmp)
 case "$1" in
   android|linux|touchmode) line=$1 ;;
