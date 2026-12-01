@@ -13,4 +13,4 @@ host=()
 if h=$(cat "$STATE/hostname" 2>/dev/null) && [[ $h =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]]; then
   host=(--hostname "$h")
 fi
-exec proot-distro login --isolated --shared-tmp --user "$LINUX_USER" "${host[@]}" debian -- bash -lc "$*"
+exec proot-distro login --isolated --shared-tmp --no-sysvipc --user "$LINUX_USER" "${host[@]}" debian -- bash -lc "$*"

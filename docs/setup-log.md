@@ -804,3 +804,17 @@ as an extra that nothing depends on.
   its monitor. pactl gotcha: PulseAudio's own quotes must be inside the argument
   (`"sink_properties='device.description=\"TV (Chromecast)\"'"`); bash-quoted the module failed
   ("Module initialization failed").
+
+## 41. Black wallpaper after a screen-size change: proot's SysV shared memory
+
+- Symptom (user): the wallpaper turned black after the Cast to TV tests. xfdesktop (wallpaper and
+  desktop icons) was gone, with no crash message; its settings were intact.
+- Cause: the XFCE log has `error: expected absolute path: "--shm-helper"` again and again: proot's
+  System V IPC emulation (on by default) cannot start its helper on this phone, and the program
+  asking for SysV shared memory dies. xfdesktop redraws the wallpaper at the new size when Linux
+  changes size (1920x1080 for casting and back) and asked for it (MIT-SHM). The cast sender died
+  the same way (setup log 40).
+- Fix: `proot-distro login --no-sysvipc` for the desktop (desktop.sh), in-session.sh, in-debian.sh
+  and cast.sh: shmget then fails normally and X programs draw without MIT-SHM. Restarting
+  xfdesktop that way (`proot-distro login ... --no-sysvipc ... -- xfdesktop`) brought the
+  wallpaper back without restarting the session.

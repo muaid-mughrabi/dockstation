@@ -16,7 +16,7 @@ hostname_opt() {
 pid=$(pgrep -x xfce4-session | head -1) || { echo "XFCE is not running" >&2; exit 1; }
 bus=$(tr '\0' '\n' < "/proc/$pid/environ" | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p')
 
-proot-distro login --isolated --shared-tmp --user "$LINUX_USER" $(hostname_opt) \
+proot-distro login --isolated --shared-tmp --no-sysvipc --user "$LINUX_USER" $(hostname_opt) \
   -e DISPLAY=:0 -e DBUS_SESSION_BUS_ADDRESS="$bus" -e PULSE_SERVER=tcp:127.0.0.1 \
   -e NO_AT_BRIDGE=1 -e LIBGL_DRI3_DISABLE=1 \
   debian -- bash -lc "$*"

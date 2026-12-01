@@ -88,7 +88,11 @@ case "${1:-status}" in
       if ! pgrep -f '^/opt/brave.com/|/chrom(e|ium)( |$)' > /dev/null; then
         rm -f "$PREFIX/var/lib/proot-distro/containers/debian/rootfs/home/$LINUX_USER/.config/"{BraveSoftware/Brave-Browser,chromium,google-chrome}/Singleton{Lock,Socket,Cookie}
       fi
-      setsid proot-distro login --isolated --shared-tmp --user "$LINUX_USER" $(hostname_opt) \
+      # --no-sysvipc (also in in-session.sh, in-debian.sh, cast.sh): proot's System V shared-memory
+      # emulation cannot start its helper here ('expected absolute path: "--shm-helper"') and the
+      # asking program dies (xfdesktop on a screen-size change: black wallpaper). Without it,
+      # shmget simply fails and X programs draw without MIT-SHM. Setup log 41.
+      setsid proot-distro login --isolated --shared-tmp --no-sysvipc --user "$LINUX_USER" $(hostname_opt) \
         -e DISPLAY=:0 -e PULSE_SERVER=tcp:127.0.0.1 -e NO_AT_BRIDGE=1 -e LIBGL_DRI3_DISABLE=1 \
         debian -- dbus-launch --exit-with-session startxfce4 > "$STATE/xfce.log" 2>&1 < /dev/null &
       echo $! > "$SESSION_PID"
@@ -96,7 +100,7 @@ case "${1:-status}" in
     fi
     # Keyboard/mouse receiver: the app forwards external input here while the phone has focus.
     if ! input_running; then
-      setsid proot-distro login --isolated --shared-tmp --user "$LINUX_USER" $(hostname_opt) \
+      setsid proot-distro login --isolated --shared-tmp --no-sysvipc --user "$LINUX_USER" $(hostname_opt) \
         -e DISPLAY=:0 -e DOCKSTATION_TOKEN="$(token)" \
         debian -- /usr/local/bin/dockstation-input > "$STATE/input.log" 2>&1 < /dev/null &
       echo $! > "$INPUT_PID"
