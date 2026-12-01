@@ -651,3 +651,9 @@ mouse nothing could type or click at all.
   an external display while a password field is active on the phone (it also showed while another
   app was typing on the phone). Now a plain text field without suggestions or learning, focusable only
   while ⌨ is used. Not yet confirmed on the device.
+- **Pointer gone after tapping Dockstation with a mouse connected:** the tap opened the touchpad on
+  the phone, the focus went there and Android assigned the mouse to the phone; the app then drove
+  Linux's pointer itself (`mouse=taken`) but no pointer was visible on the monitor. The icon now
+  opens the touchpad only without a physical keyboard or mouse (`Screens.hasExternalInput`).
+- **"3 Dockstation apps":** home-screen icons placed for 0.17's extra launcher icons (Linux files,
+  Touchpad) can stay behind after those stopped being launcher icons; remove them by hand.
