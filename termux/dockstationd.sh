@@ -61,11 +61,20 @@ show_linux() {   # display; retry until Linux really fills it (a re-plugged moni
 # down hides or shows the bar) and the touch mode chosen with "touchmode" (~/.dockstation/phone-touch:
 # direct = tap where you mean, the default; pointer = steer a pointer like on a touchpad).
 phone_touch_mode() { [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && echo 1 || echo 3; }
+touch_keys() {   # the key bar (x11-prefs.sh's KEYS) with the mode key named after the current mode
+  local label=TOUCH keys
+  [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && label=POINTER
+  keys=$(sed -n "s/^KEYS=\"\(.*\)\"\$/\1/p" "$HERE/x11-prefs.sh" | sed "s/display: 'TOUCH'/display: '$label'/")
+  [[ -n $keys ]] || return 0
+  # not termux-x11-preference: it cuts values at ":" (see x11-prefs.sh)
+  timeout 20 am broadcast -a com.termux.x11.CHANGE_PREFERENCE -p com.termux.x11 \
+    --es extra_keys_config "$keys" > /dev/null 2>&1
+}
 x11_profile() {   # phone | monitor
   [[ $1 == "${x11_profile_now:-}" ]] && return 0
   if [[ $1 == phone ]]; then
     termux-x11-preference showAdditionalKbd:true additionalKbdVisible:true \
-      touchMode:"$(phone_touch_mode)" > /dev/null 2>&1
+      touchMode:"$(phone_touch_mode)" > /dev/null 2>&1 && touch_keys
   else
     termux-x11-preference showAdditionalKbd:false touchMode:1 > /dev/null 2>&1
   fi || return 0   # Termux:X11 missing or not answering: try again at the next change
@@ -77,6 +86,11 @@ toggle_touch_mode() {   # "touchmode": only for the phone screen (a monitor has 
   local next=pointer; [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && next=direct
   echo "$next" > "$STATE/phone-touch"
   termux-x11-preference touchMode:"$(phone_touch_mode)" > /dev/null 2>&1
+  touch_keys   # the key shows the mode now in use
+  local title="Touch mode" msg="Tap where you mean"
+  [[ $next == pointer ]] && title="Pointer mode" msg="Steer the pointer like on a touchpad"
+  ( timeout 20 "$HERE/in-session.sh" "notify-send -t 2500 -i input-touchpad '$title' '$msg'" \
+      > /dev/null 2>&1 & )
   log "touch on the phone screen: $next"
 }
 ensure_sshd_config() {

@@ -700,3 +700,9 @@ appeared in the screenshot. App 0.18 now does that as an accessibility gesture (
   (`ensureLinux` → `Reveal`, polling every 0.2 s for up to 3 s), not at the first mouse movement.
 - **Touchpad drag:** tried tap, then touch again and move = drag (laptop style); the user preferred
   the original (touch, hold still 0.5 s, then move), so that is back.
+- **Pointer, round 2:** plugging the monitor in after Linux was on the phone, the pointer appeared
+  only after the phone rotated (which rebuilds Termux:X11's view). The first swipe likely landed
+  while Termux:X11 was still moving to the monitor; the reveal now repeats after 1.5 s and 4 s, and
+  the app's status reports `reveal=<count>,<sent|done|cancelled>@<display>`.
+- **Touch mode visible:** the key bar's mode key reads TOUCH or POINTER (the bar is rewritten through
+  the CHANGE_PREFERENCE broadcast), and switching shows a Linux notification.

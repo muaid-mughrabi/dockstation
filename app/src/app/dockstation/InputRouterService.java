@@ -97,8 +97,32 @@ public final class InputRouterService extends AccessibilityService implements Mo
                 .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 300))
                 .setDisplayId(d)
                 .build();
-        boolean sent = dispatchGesture(g, null, null);
+        boolean sent = dispatchGesture(g, new RevealResult(this), null);
+        reveals++;
+        revealLast = (sent ? "sent" : "refused") + "@" + d;
         Log.i(Screens.TAG, "reveal pointer on display " + d + ": " + sent);
+    }
+
+    // For "status": how many reveal swipes ran and what became of the last one.
+    int reveals;
+    volatile String revealLast = "-";
+
+    private static final class RevealResult extends GestureResultCallback {
+        private final InputRouterService s;
+
+        RevealResult(InputRouterService s) {
+            this.s = s;
+        }
+
+        @Override
+        public void onCompleted(android.accessibilityservice.GestureDescription g) {
+            s.revealLast = s.revealLast.replace("sent", "done");
+        }
+
+        @Override
+        public void onCancelled(android.accessibilityservice.GestureDescription g) {
+            s.revealLast = s.revealLast.replace("sent", "cancelled");
+        }
     }
     private int mouseFixes;   // for "status"
     private final Runnable mouseFix = new MouseFix(this);
@@ -124,11 +148,12 @@ public final class InputRouterService extends AccessibilityService implements Mo
         // Show the pointer right away instead of after the first mouse movement: the swipe also
         // makes Android move a mouse left on the phone to the monitor (recorded: ~3 s otherwise).
         s.revealTries = 0;
+        s.revealRepeats = 0;
         s.main.removeCallbacks(s.reveal);
         s.main.postDelayed(s.reveal, 400);
     }
 
-    private int revealTries;
+    private int revealTries, revealRepeats;
     private final Runnable reveal = new Reveal(this);
 
     /** Linux in front on the monitor (Termux:X11 needs a moment): reveal the pointer; else retry. */
@@ -143,6 +168,9 @@ public final class InputRouterService extends AccessibilityService implements Mo
         public void run() {
             if (s.linuxOnMonitor()) {
                 s.revealPointer();
+                // Termux:X11 may still be moving to the monitor and rebuilding its view (a pointer
+                // seen only after a phone rotation, which rebuilds it): repeat a little later.
+                if (s.revealRepeats++ < 2) s.main.postDelayed(this, s.revealRepeats == 1 ? 1500 : 2500);
             } else if (++s.revealTries < 15) {
                 s.main.postDelayed(this, 200);   // up to 3 s
             }
@@ -299,7 +327,8 @@ public final class InputRouterService extends AccessibilityService implements Mo
                 + " mouseFixes=" + (s != null ? s.mouseFixes : 0)
                 + " linuxRetries=" + (s != null ? s.linuxRetries : 0)
                 + " phoneSpeaker=" + (s != null && s.audio != null ? s.audio.status() : "off")
-                + " mouse=" + (s != null && s.mouse != null ? s.mouse.status() : "off");
+                + " mouse=" + (s != null && s.mouse != null ? s.mouse.status() : "off")
+                + " reveal=" + (s != null ? s.reveals + "," + s.revealLast : "-");
     }
 
     /** Re-evaluate now (e.g. after the tile was switched). */
