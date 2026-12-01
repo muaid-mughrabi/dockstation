@@ -735,3 +735,11 @@ in "Simulated touchscreen" (`touchMode:2`), one touch, back to the monitor: the 
 visible (user's eyes). With "Direct touch" (3) it disappeared in real use and in the reproduction.
 So TOUCH now means mode 2 (a touch is a click at that spot, touch and move drags); the reveal stays
 as an extra that nothing depends on.
+- **Keeping direct touch, tried:** reproduced the hidden pointer with direct touch (confirmed by the
+  user), then restarted Termux:X11's window (`am start -f 0x10008000`, NEW_TASK|CLEAR_TASK, what the
+  app could do itself). Result: Termux:X11 showed **"X server stalled"** on the monitor although the
+  X server answered (`xdpyinfo`); re-showing it did not help. Recovery without touching Linux:
+  `am force-stop com.termux.x11` (Android then drops its KeyInterceptor accessibility service: put
+  `enabled_accessibility_services` back), then show it again: it reconnected, X and XFCE kept
+  running. Only shell can force-stop another app, so this is no fix for the app. Direct touch stays
+  out; TOUCH = simulated touchscreen.
