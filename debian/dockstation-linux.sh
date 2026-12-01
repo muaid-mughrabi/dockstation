@@ -18,15 +18,17 @@ cat > /usr/local/bin/dockstation <<'SH'
 #   dockstation linux                 back to this Linux desktop
 #   dockstation play <url> [seconds]  play a web video (YouTube etc.) in mpv with the phone's
 #                                     hardware video decoder, optionally from a position
+#   dockstation touchmode             Linux on the phone screen: switch between direct touch
+#                                     (tap where you mean) and a pointer steered like a touchpad
 FIFO=/tmp/dockstation.cmd                      # shared with Termux ($PREFIX/tmp)
 case "$1" in
-  android|linux) line=$1 ;;
+  android|linux|touchmode) line=$1 ;;
   play)
     case "$2" in http://*|https://*) ;; *) echo "dockstation play: needs an http(s) address" >&2; exit 2 ;; esac
     case "$2" in *[[:space:]]*) echo "dockstation play: address contains spaces" >&2; exit 2 ;; esac
     start=$(printf '%s' "${3:-0}" | tr -cd '0-9.')
     line="play $2 ${start:-0}" ;;
-  *) echo "usage: dockstation android|linux|play <url> [seconds]" >&2; exit 2 ;;
+  *) echo "usage: dockstation android|linux|touchmode|play <url> [seconds]" >&2; exit 2 ;;
 esac
 [ -p "$FIFO" ] || { echo "dockstation: dockstationd is not running in Termux" >&2; exit 1; }
 timeout 2 sh -c 'echo "$1" > "$2"' sh "$line" "$FIFO"
@@ -234,6 +236,8 @@ cat > /usr/local/bin/dockstation-session-setup <<'SH'
 q() { xfconf-query "$@"; }
 q -c xfce4-keyboard-shortcuts -p '/commands/custom/<Primary><Alt>a' -n -t string -s 'dockstation android'
 q -c xfce4-keyboard-shortcuts -p '/commands/custom/<Primary><Alt>p' -n -t string -s 'dockstation-play-tab'
+# Ctrl+Alt+M: pointer <-> direct touch for Linux on the phone screen (the key bar's 👆 key sends it)
+q -c xfce4-keyboard-shortcuts -p '/commands/custom/<Primary><Alt>m' -n -t string -s 'dockstation touchmode'
 
 PANEL_DIR="$HOME/.config/xfce4/panel"
 # Sound icon in the top panel (panel-1), left of the clock, if there is none yet.

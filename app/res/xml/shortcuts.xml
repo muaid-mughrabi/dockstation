@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press menu of the Dockstation icon. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_files"
+        android:shortcutId="files"
+        android:shortcutShortLabel="@string/shortcut_files">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="app.dockstation.FilesActivity"
+            android:targetPackage="app.dockstation" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher"
+        android:shortcutId="desktop"
+        android:shortcutShortLabel="@string/shortcut_desktop">
+        <intent
+            android:action="app.dockstation.DESKTOP"
+            android:targetClass="app.dockstation.LinuxActivity"
+            android:targetPackage="app.dockstation" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_touchpad"
+        android:shortcutId="touchpad"
+        android:shortcutShortLabel="@string/shortcut_touchpad">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="app.dockstation.TouchpadActivity"
+            android:targetPackage="app.dockstation" />
+    </shortcut>
+</shortcuts>

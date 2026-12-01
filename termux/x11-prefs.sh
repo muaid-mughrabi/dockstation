@@ -2,6 +2,10 @@
 # Termux:X11 app preferences for desktop use on an external monitor. Runs inside Termux.
 # Safe to re-run; the app applies them immediately.
 set -euo pipefail
+# The key bar (shown while Linux is on the phone screen, see dockstationd's x11_profile): Termux:X11's
+# default keys, with its last key (Preferences) moved to the swipe-up of a 👆 key that switches
+# between direct touch and a pointer (it sends Ctrl+Alt+M; Linux runs "dockstation touchmode").
+KEYS="[['ESC','/',{key: '-', popup: '|'},'HOME','UP',{key: 'END', popup: 'ZOOM_IN'},{key: 'PGUP', popup: 'ZOOM_OUT'},{key: 'KEYBOARD', popup: 'ZOOM_RESET'}], ['TAB','CTRL','ALT','LEFT','DOWN','RIGHT','PGDN',{macro: 'CTRL ALT m', display: '👆', popup: 'PREFERENCES'}]]"
 termux-x11-preference \
   fullscreen:true \
   hideCutout:true \
@@ -9,6 +13,10 @@ termux-x11-preference \
   showAdditionalKbd:false \
   pointerCapture:true \
   showIMEWhileExternalConnected:false
+# Not through termux-x11-preference: it cuts values at every ":" (the key bar needs them; it stored
+# "[['ESC','/',{key" and once hung for 10 minutes). The broadcast it sends takes the value whole.
+timeout 20 am broadcast -a com.termux.x11.CHANGE_PREFERENCE -p com.termux.x11 \
+  --es extra_keys_config "$KEYS" > /dev/null
 # fullscreen + hideCutout   -> X gets the whole monitor (2560x1440), no Android bars
 # displayResolutionMode     -> native: X resolution follows the monitor, no scaling blur
 # showAdditionalKbd:false   -> hide the touch key bar (ESC/CTRL/...); a real keyboard is used.

@@ -40,12 +40,11 @@
         android:icon="@drawable/ic_launcher"
         android:label="Dockstation">
 
-        <!-- Launcher icon: switch the screen it was tapped on to the Linux desktop. -->
+        <!-- The one launcher icon (see LinuxActivity); long-press shortcuts in res/xml/shortcuts.xml. -->
         <activity
             android:name=".LinuxActivity"
             android:excludeFromRecents="true"
             android:exported="true"
-            android:label="Linux Desktop"
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
@@ -53,9 +52,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- Launcher icon "Linux files": Android's Files app on Termux's files (with the Linux home). -->
+        <!-- "Linux files" (shortcut): Android's Files app on Termux's files (with the Linux home). -->
         <activity
             android:name=".FilesActivity"
             android:excludeFromRecents="true"
@@ -65,13 +67,9 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
         </activity>
 
-        <!-- Launcher icon "Touchpad": the phone as touchpad and keyboard for Linux on the monitor. -->
+        <!-- "Touchpad" (shortcut, and the icon's tap with a monitor): the phone as touchpad and keyboard. -->
         <activity
             android:name=".TouchpadActivity"
             android:exported="true"
@@ -81,10 +79,6 @@
             android:taskAffinity="app.dockstation.touchpad"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
             android:windowSoftInputMode="adjustResize|stateHidden">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
         </activity>
 
         <!-- Commands from dockstationd (Termux): linux / android / home / touchpad. -->

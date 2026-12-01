@@ -9,6 +9,7 @@
 #   - takes commands from the Linux desktop through a FIFO in the shared tmp dir:
 #       echo android > /tmp/dockstation.cmd     (inside Debian; see /usr/local/bin/dockstation)
 #       play <url> <seconds>: the video in mpv on X, with the phone's hardware decoder
+#       touchmode: Linux on the phone screen: direct touch <-> pointer
 #
 #   dockstationd.sh ensure    start in the background unless already running (used by ~/.bashrc)
 #   dockstationd.sh stop | status | run
@@ -55,18 +56,28 @@ show_linux() {   # display; retry until Linux really fills it (a re-plugged moni
   done
 }
 # Termux:X11 settings for the screen Linux is on. Monitor: a real keyboard and mouse, so no key
-# bar, touch as a trackpad (x11-prefs.sh). Phone screen: touch is the input, so tap where you mean
-# (no pointer to steer) and the key bar (Esc, Ctrl, Alt, Tab, arrows; its keyboard key opens
-# Android's keyboard, which types into Linux; swipe down hides or shows the bar).
+# bar, touch as a trackpad (x11-prefs.sh). Phone screen: touch is the input, so the key bar (Esc,
+# Ctrl, Alt, Tab, arrows; its keyboard key opens Android's keyboard, which types into Linux; swipe
+# down hides or shows the bar) and the touch mode chosen with "touchmode" (~/.dockstation/phone-touch:
+# direct = tap where you mean, the default; pointer = steer a pointer like on a touchpad).
+phone_touch_mode() { [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && echo 1 || echo 3; }
 x11_profile() {   # phone | monitor
   [[ $1 == "${x11_profile_now:-}" ]] && return 0
   if [[ $1 == phone ]]; then
-    termux-x11-preference showAdditionalKbd:true additionalKbdVisible:true touchMode:3 > /dev/null 2>&1
+    termux-x11-preference showAdditionalKbd:true additionalKbdVisible:true \
+      touchMode:"$(phone_touch_mode)" > /dev/null 2>&1
   else
     termux-x11-preference showAdditionalKbd:false touchMode:1 > /dev/null 2>&1
   fi || return 0   # Termux:X11 missing or not answering: try again at the next change
   x11_profile_now=$1
   log "Termux:X11 set up for the $1"
+}
+toggle_touch_mode() {   # "touchmode": only for the phone screen (a monitor has a real mouse)
+  [[ ${x11_profile_now:-} == phone ]] || { log "touchmode: only for Linux on the phone screen"; return; }
+  local next=pointer; [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && next=direct
+  echo "$next" > "$STATE/phone-touch"
+  termux-x11-preference touchMode:"$(phone_touch_mode)" > /dev/null 2>&1
+  log "touch on the phone screen: $next"
 }
 ensure_sshd_config() {
   # OpenSSH 9.8+ "PerSourcePenalties" blocks an address for up to 10 minutes after connections
@@ -183,6 +194,7 @@ run() {
   exec 3<> "$FIFO"          # read-write: opening never blocks, and writers never see "no reader"
   local shown="" shown_stream="" missing=0 line undocked_since idle_checked=0 x11_profile_now=""
   undocked_since=$(date +%s)   # until a monitor appears
+  [[ -n $(external_display) ]] || x11_profile phone
   while true; do
     ensure_sshd
     ensure_stream
@@ -234,6 +246,7 @@ run() {
             idle_checked=$(date +%s)   # just used: give it the full idle time
           fi ;;
         check) ;;   # stream.py: a TV connected or left, look at the displays now
+        touchmode) toggle_touch_mode ;;
         play\ *) read -r _ url start <<< "$line"; play_video "$url" "$start" ;;
         *) log "ignored command: $line" ;;
       esac

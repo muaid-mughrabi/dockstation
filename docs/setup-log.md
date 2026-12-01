@@ -632,3 +632,22 @@ mouse nothing could type or click at all.
   "vanished"); xfwm4's focus-stealing prevention makes `xdotool windowactivate --sync` wait forever;
   python-xlib's and xev's (C locale) own keymap/strings showed wrong characters for remapped keys;
   restarting dockstationd does not restart dockstation-input (kill it; `desktop.sh start` restarts it).
+
+## 33. One icon; pointer or touch on the phone screen; "Privacy protected"
+
+- **One icon** (app 0.18): Linux Desktop, Linux files and Touchpad were three launcher icons.
+  Now only `LinuxActivity` ("Dockstation") is one: tap = Linux on the monitor + touchpad on the phone
+  (monitor connected) or Linux on the phone; long-press = static shortcuts (`res/xml/shortcuts.xml`:
+  Linux files, Linux desktop via action `app.dockstation.DESKTOP`, Touchpad).
+- **Pointer or touch on the phone screen:** the key bar's 👆 key is a Termux:X11 macro key
+  (`{macro: 'CTRL ALT m', display: '👆', popup: 'PREFERENCES'}`), XFCE runs `dockstation touchmode`
+  on Ctrl+Alt+M, dockstationd flips `touchMode` 3 ⇄ 1 and remembers it in `~/.dockstation/phone-touch`.
+- **termux-x11-preference cuts values at every ":"**: `extra_keys_config:[[...{key: ...` was stored
+  as `[['ESC','/',{key` (a broken key bar), and one call hung for 10 minutes. The broadcast it uses
+  takes the value whole: `am broadcast -a com.termux.x11.CHANGE_PREFERENCE -p com.termux.x11 --es
+  extra_keys_config "<value>"` (x11-prefs.sh does that now).
+- **"Privacy protected" on the monitor** when the touchpad opened: the touchpad's hidden keyboard
+  field was declared a visible-password field (so keyboards send characters at once). RedMagic covers
+  an external display while a password field is active on the phone (it also showed while another
+  app was typing on the phone). Now a plain text field without suggestions or learning, focusable only
+  while ⌨ is used. Not yet confirmed on the device.

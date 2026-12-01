@@ -30,7 +30,6 @@ public final class TouchpadActivity extends Activity {
     private KeyCatcher catcher;
     private final Map<Integer, Button> modifiers = new HashMap<>();
     private final Map<Integer, Boolean> held = new HashMap<>();
-    boolean keyboardShown;
 
     @Override
     protected void onCreate(Bundle state) {

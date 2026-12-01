@@ -17,8 +17,9 @@ final class KeyCatcher extends View {
     KeyCatcher(TouchpadActivity owner) {
         super(owner);
         this.owner = owner;
-        setFocusable(true);
-        setFocusableInTouchMode(true);
+        // Focusable only while the keyboard is wanted: an active text field on the phone makes some
+        // phones (RedMagic) cover the monitor with "Privacy protected".
+        setFocusable(false);
     }
 
     @Override
@@ -29,22 +30,29 @@ final class KeyCatcher extends View {
     @Override
     public InputConnection onCreateInputConnection(EditorInfo info) {
         // No suggestions: the keyboard then sends every character at once instead of whole words.
-        info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+        // Not a password type: RedMagic covers the monitor with "Privacy protected" while a password
+        // field is active on the phone. No learning either: whatever is typed stays out of the
+        // keyboard's dictionary.
+        info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
         info.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN
-                | EditorInfo.IME_ACTION_NONE;
+                | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING | EditorInfo.IME_ACTION_NONE;
         return new KeyConnection(this, owner);
     }
 
     void toggleKeyboard() {
         InputMethodManager imm = (InputMethodManager) getContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
-        requestFocus();
-        if (owner.keyboardShown) {
+        android.view.WindowInsets insets = getRootWindowInsets();
+        boolean shown = insets != null && insets.isVisible(android.view.WindowInsets.Type.ime());
+        if (shown) {
             imm.hideSoftInputFromWindow(getWindowToken(), 0);
+            clearFocus();
+            setFocusable(false);
         } else {
+            setFocusable(true);
+            setFocusableInTouchMode(true);
+            requestFocus();
             imm.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT);
         }
-        owner.keyboardShown = !owner.keyboardShown;
     }
 
     @Override

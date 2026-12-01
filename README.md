@@ -23,17 +23,18 @@ and the file manager — overlapping, resizable windows.*
 
 | You want to… | Do this |
 |---|---|
+| Know the icon | The app has one icon, **Dockstation**. Tap: Linux on the monitor plus the phone as its touchpad (monitor connected), or Linux on the phone (no monitor). Long-press: **Linux files**, **Linux desktop**, **Touchpad**. |
 | Use the desktop | Plug the phone into the monitor. The Linux desktop starts and appears full screen (a few seconds). |
 | Use the phone at the same time | Just use it. Touch and the on-screen keyboard work on the phone; the external keyboard keeps typing into Linux and the mouse stays on the monitor. Clicking on the monitor makes it the active screen again. |
-| Use the monitor without a keyboard or mouse | The phone becomes touchpad and keyboard: it opens by itself when you plug in a monitor with no keyboard or mouse connected, or tap **Touchpad**. One finger moves the pointer, tap = click, two fingers scroll (two-finger tap = right click), hold still then move = drag. **⌨** opens Android's keyboard, which types into Linux (any language); Esc, Tab, Ctrl, Alt, Super, Home/End and arrows are on the key rows (Ctrl/Alt/Super stay held for the next key or click). |
+| Use the monitor without a keyboard or mouse | The phone becomes touchpad and keyboard: it opens by itself when you plug in a monitor with no keyboard or mouse connected, or tap the **Dockstation** icon on the phone while a monitor is connected. One finger moves the pointer, tap = click, two fingers scroll (two-finger tap = right click), hold still then move = drag. **⌨** opens Android's keyboard, which types into Linux (any language); Esc, Tab, Ctrl, Alt, Super, Home/End and arrows are on the key rows (Ctrl/Alt/Super stay held for the next key or click). |
 | Use the external keyboard for the phone instead | Swipe down on the phone → switch off the **Monitor input** quick-settings tile. Switch it on again to return to normal. |
 | Switch the monitor to Android | Click the **Android** (phone) button at the end of the dock, or press **Ctrl+Alt+A**. Linux keeps running. Android apps open full screen there. |
-| Switch back to Linux | On Android's monitor desktop, open the app drawer (round button) → **Linux Desktop**. |
+| Switch back to Linux | On Android's monitor desktop, open the app drawer (round button) → **Dockstation**. |
 | Play sound on the phone instead of the monitor | Click the sound icon in Linux's panel and pick **Phone speaker** (or **Android output** for the monitor, Bluetooth or headphones). The phone speaker's loudness follows Android's **alarm volume** (Android mutes media on the speaker while a monitor is connected). |
 | Install Blender | Needs the GPU step first (see `AGENTS.md`): `android/termux.sh 'proot-distro login --isolated --shared-tmp debian -- bash -s < ~/dockstation/apps/blender.sh'` |
 | Install VS Code | `android/termux.sh 'proot-distro login --isolated --shared-tmp -e LINUX_USER=<user> debian -- bash -s < ~/dockstation/apps/vscode.sh'` |
-| Use Linux on the phone itself | Tap **Linux Desktop** on the phone. It starts Linux if it was stopped (a few seconds; Termux:X11 says "Not connected" meanwhile) and shows the desktop on the phone screen. Touch works directly (tap where you mean). A key bar at the bottom has Esc, Ctrl, Alt, Tab and arrows; its **keyboard** key opens Android's keyboard, which types into Linux. Swipe down to hide or show the bar. |
-| Open Linux files in Android apps | Tap **Linux files** → **Linux**. See [Linux files on Android](#linux-files-on-android). |
+| Use Linux on the phone itself | Tap **Dockstation** on the phone (no monitor connected). It starts Linux if it was stopped (a few seconds; Termux:X11 says "Not connected" meanwhile) and shows the desktop on the phone screen. Touch works directly (tap where you mean). A key bar at the bottom has Esc, Ctrl, Alt, Tab and arrows; its **keyboard** key opens Android's keyboard, which types into Linux. Swipe down to hide or show the bar. The bar's **👆** key switches between direct touch and a pointer you steer like on a touchpad (remembered; swipe up on it for Termux:X11's preferences). |
+| Open Linux files in Android apps | Long-press the **Dockstation** icon → **Linux files** → **Linux**. See [Linux files on Android](#linux-files-on-android). |
 | Stop using the monitor | Unplug. Playing media pauses (like unplugging headphones); Linux keeps running with apps open; the phone returns to its home screen. |
 | After a phone reboot | Nothing: the Dockstation app opens Termux once at boot, which starts everything. |
 
@@ -112,7 +113,7 @@ current `yt-dlp` (`pip install -U yt-dlp`) in Termux.
 
 ## Linux files on Android
 
-The app's **Linux files** icon opens Android's built-in Files app on Termux's files; there,
+The Dockstation icon's long-press shortcut **Linux files** opens Android's built-in Files app on Termux's files; there,
 **Linux** is your Linux home folder (a link made by `install-desktop.sh`). The same view is in the
 "open file" screen of any app (☰ → Termux → Linux); some phones give the Files app no icon of its
 own, and makers' file managers cannot show Termux. Open, edit or share Linux files with Android
@@ -129,7 +130,7 @@ keeps it running. Undocked, the phone's CPU may sleep; a line `# awake-when-busy
 while the script's `busy` says it is working (e.g. an agent running a task), `# keep-awake` always
 (costs battery). `echo 10 > ~/.dockstation/desktop-idle-minutes` stops the desktop (XFCE and its apps)
 once nobody used it for 10 minutes: no monitor, no touch, key or mouse input, nothing playing. That
-frees memory and battery; services keep running, and **Linux Desktop** starts it again.
+frees memory and battery; services keep running, and the **Dockstation** icon starts it again.
 On RedMagic/ZTE phones also set Settings › Battery › **Apps AI-control** › Termux, Termux:X11 and
 Dockstation to *Allowed* (auto-start, secondary launch, background running), or the phone stops
 Termux a few minutes after the screen locks. `~/.dockstation/hostname` gives Linux a hostname
@@ -188,7 +189,7 @@ other than "localhost".
 |---|---|
 | Debian 13 + XFCE desktop (isolated container), audio, Brave | done |
 | Auto start when the monitor is plugged in; start after boot | done (reboot test pending) |
-| Switch Linux ⇄ Android (dock button, Ctrl+Alt+A, Linux Desktop icon) | done |
+| Switch Linux ⇄ Android (dock button, Ctrl+Alt+A, Dockstation icon) | done |
 | Phone usable while docked; keyboard/mouse stay on Linux | done |
 | Android interference: edge bars, keyboard toolbar, system shortcuts, caption bar | done |
 | Wireless display (Miracast) detection | done (untested) |

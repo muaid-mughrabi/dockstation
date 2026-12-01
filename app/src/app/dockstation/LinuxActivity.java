@@ -5,25 +5,33 @@ import android.os.Bundle;
 import android.view.Display;
 
 /**
- * "Linux Desktop" icon. Tapped on the monitor (Android's desktop there): show the Linux
- * desktop on that monitor. Tapped on the phone: show it on the monitor if one is connected,
- * otherwise on the phone, after asking dockstationd to start it (it stops an unused desktop).
+ * The Dockstation icon (the app's only one).
+ *   Tapped on the monitor (Android's desktop there): the Linux desktop on that monitor.
+ *   Tapped on the phone with a monitor connected: Linux on the monitor, and the phone becomes its
+ *   touchpad and keyboard.
+ *   Tapped on the phone without a monitor: Linux on the phone, started first if it was stopped.
+ * Long-press shortcuts (res/xml/shortcuts.xml): Linux files, Linux desktop (ACTION_DESKTOP: on the
+ * monitor if one is connected, else on the phone; no touchpad), Touchpad.
  */
 public final class LinuxActivity extends Activity {
+    static final String ACTION_DESKTOP = "app.dockstation.DESKTOP";
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         @SuppressWarnings("deprecation")
         int here = getWindowManager().getDefaultDisplay().getDisplayId();
-        int target = here;
-        if (here == Display.DEFAULT_DISPLAY) {
-            int external = Screens.externalDisplay(this);
-            if (external >= 0) target = external;
+        int external = here == Display.DEFAULT_DISPLAY ? Screens.externalDisplay(this) : here;
+        if (external >= 0) {
+            Screens.showLinux(this, external);
+            boolean touchpad = here == Display.DEFAULT_DISPLAY && !ACTION_DESKTOP.equals(getIntent().getAction());
+            if (touchpad) Screens.openTouchpad(this);
+        } else {
+            // dockstationd starts the desktop if needed and shows it again once it runs;
+            // Termux:X11 says "Not connected" until then.
+            Requests.send(this, "linux");
+            Screens.showLinux(this, Display.DEFAULT_DISPLAY);
         }
-        // On the phone: dockstationd starts the desktop if needed and shows it again once it runs;
-        // Termux:X11 says "Not connected" until then.
-        if (target == Display.DEFAULT_DISPLAY) Requests.send(this, "linux");
-        Screens.showLinux(this, target);
         finish();
     }
 }
