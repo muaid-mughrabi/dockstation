@@ -698,5 +698,5 @@ appeared in the screenshot. App 0.18 now does that as an accessibility gesture (
   `setPreferredDevice(speaker)` wins.
 - **Pointer within a second:** the reveal swipe now runs as soon as Linux is in front on the monitor
   (`ensureLinux` → `Reveal`, polling every 0.2 s for up to 3 s), not at the first mouse movement.
-- **Touchpad drag:** tap, then touch again within 0.35 s and move = drag (laptop style); the
-  hold-still-then-move drag is gone.
+- **Touchpad drag:** tried tap, then touch again and move = drag (laptop style); the user preferred
+  the original (touch, hold still 0.5 s, then move), so that is back.

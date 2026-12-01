@@ -11,20 +11,20 @@ import android.view.View;
  * The phone as a touchpad for Linux on the monitor:
  *   one finger moves the pointer, a tap clicks,
  *   two fingers scroll, a two-finger tap right-clicks,
- *   tap, then touch again and move: drag (left button held), as on a laptop touchpad.
+ *   touch, hold still for half a second, then move: drag (left button held).
  */
 final class TouchpadView extends View {
     private static final long TAP_MS = 250;
-    private static final long TAP_DRAG_MS = 350;   // a touch this soon after a tap can drag
+    private static final long HOLD_MS = 500;
     private static final float SCROLL_STEP_PX = 45;   // finger travel per wheel click
 
     private final TouchpadActivity owner;
     private final float slop;
     private final Paint hint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float lastX, lastY, startX, startY, scrollAccY, scrollAccX, restX, restY;
-    private long downAt, lastTapAt;
+    private long downAt;
     private int maxPointers;
-    private boolean moved, dragging, dragArmed;
+    private boolean moved, dragging;
 
     TouchpadView(TouchpadActivity owner) {
         super(owner);
@@ -42,9 +42,18 @@ final class TouchpadView extends View {
         float x = getWidth() / 2f, y = getHeight() / 2f, line = hint.getTextSize() * 1.6f;
         c.drawText("Touchpad for the monitor", x, y - line, hint);
         c.drawText("tap: click · two fingers: scroll, tap = right click", x, y, hint);
-        c.drawText("tap, then touch again and move: drag", x, y + line, hint);
+        c.drawText("hold still, then move: drag", x, y + line, hint);
     }
 
+    private final Runnable holdCheck = new HoldCheck(this);
+
+    void hold() {   // still down, not moved, one finger: start a drag
+        if (!moved && maxPointers == 1 && !dragging) {
+            dragging = true;
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            owner.send("b 1 1");
+        }
+    }
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
@@ -55,14 +64,14 @@ final class TouchpadView extends View {
                 startY = lastY = e.getY();
                 maxPointers = 1;
                 moved = dragging = false;
-                dragArmed = downAt - lastTapAt < TAP_DRAG_MS;
                 scrollAccX = scrollAccY = 0;
+                postDelayed(holdCheck, HOLD_MS);
                 return true;
             case MotionEvent.ACTION_POINTER_DOWN:
                 maxPointers = Math.max(maxPointers, e.getPointerCount());
                 lastX = avgX(e);
                 lastY = avgY(e);
-                dragArmed = false;
+                removeCallbacks(holdCheck);
                 return true;
             case MotionEvent.ACTION_POINTER_UP:
                 lastX = avgX(e);   // the remaining fingers continue from here
@@ -74,11 +83,7 @@ final class TouchpadView extends View {
                 lastY = y;
                 if (!moved && Math.hypot(x - startX, y - startY) > slop) {
                     moved = true;
-                    if (dragArmed && maxPointers == 1) {   // tap, then touch and move: drag
-                        dragging = true;
-                        performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
-                        owner.send("b 1 1");
-                    }
+                    removeCallbacks(holdCheck);
                 }
                 if (!moved) return true;
                 if (e.getPointerCount() >= 2) {
@@ -88,19 +93,19 @@ final class TouchpadView extends View {
                 }
                 return true;
             case MotionEvent.ACTION_UP:
+                removeCallbacks(holdCheck);
                 if (dragging) {
                     owner.send("b 1 0");
-                    lastTapAt = 0;
                 } else if (!moved && e.getEventTime() - downAt < TAP_MS) {
                     int button = maxPointers >= 2 ? 3 : 1;
                     owner.send("b " + button + " 1");
                     owner.send("b " + button + " 0");
                     owner.afterKey();
-                    lastTapAt = button == 1 ? e.getEventTime() : 0;
                 }
                 dragging = false;
                 return true;
             case MotionEvent.ACTION_CANCEL:
+                removeCallbacks(holdCheck);
                 if (dragging) owner.send("b 1 0");
                 dragging = false;
                 return true;
@@ -156,4 +161,17 @@ final class TouchpadView extends View {
         return e.getActionMasked() == MotionEvent.ACTION_POINTER_UP ? e.getActionIndex() : -1;
     }
 
+    /** Static, top-level-style helper (Termux's d8 handles no inner classes). */
+    private static final class HoldCheck implements Runnable {
+        private final TouchpadView view;
+
+        HoldCheck(TouchpadView view) {
+            this.view = view;
+        }
+
+        @Override
+        public void run() {
+            view.hold();
+        }
+    }
 }
