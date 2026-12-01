@@ -2,10 +2,11 @@
 # Termux:X11 app preferences for desktop use on an external monitor. Runs inside Termux.
 # Safe to re-run; the app applies them immediately.
 set -euo pipefail
-# The key bar (shown while Linux is on the phone screen, see dockstationd's x11_profile): Termux:X11's
-# default keys, with its last key (Preferences) moved to the swipe-up of a TOUCH key that switches
-# between direct touch and a pointer (it sends Ctrl+Alt+M; Linux runs "dockstation touchmode").
-KEYS="[['ESC','/',{key: '-', popup: '|'},'HOME','UP',{key: 'END', popup: 'ZOOM_IN'},{key: 'PGUP', popup: 'ZOOM_OUT'},{key: 'KEYBOARD', popup: 'ZOOM_RESET'}], ['TAB','CTRL','ALT','LEFT','DOWN','RIGHT','PGDN',{macro: 'CTRL ALT m', display: 'TOUCH', popup: 'PREFERENCES'}]]"
+# The key bar (shown while Linux is on the phone screen, see dockstationd's x11_profile): one row
+# with what a phone keyboard lacks. Swipe up on a key for its second one: arrows -> Home, PgUp,
+# PgDn, End; TOUCH -> Termux:X11's preferences. TOUCH switches between touch and a pointer (it
+# sends Ctrl+Alt+M; Linux runs "dockstation touchmode"; dockstationd names the key after the mode).
+KEYS="[['KEYBOARD','ESC','TAB','CTRL','ALT',{key: 'LEFT', popup: 'HOME'},{key: 'UP', popup: 'PGUP'},{key: 'DOWN', popup: 'PGDN'},{key: 'RIGHT', popup: 'END'},{macro: 'CTRL ALT m', display: 'TOUCH', popup: 'PREFERENCES'}]]"
 termux-x11-preference \
   fullscreen:true \
   hideCutout:true \

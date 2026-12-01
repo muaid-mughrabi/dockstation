@@ -64,6 +64,7 @@ show_linux() {   # display; retry until Linux really fills it (a re-plugged moni
 # "Direct touch" (3): after a direct touch Termux:X11 hides its pointer until it gets input of its own,
 # so a monitor plugged in afterwards showed no pointer at all (setup log 37/38).
 phone_touch_mode() { [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && echo 1 || echo 2; }
+phone_scale() { local s; s=$(cat "$STATE/phone-scale" 2>/dev/null); [[ $s =~ ^[0-9]+$ ]] && echo "$s" || echo 200; }
 touch_keys() {   # the key bar (x11-prefs.sh's KEYS) with the mode key named after the current mode
   local label=TOUCH keys
   [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && label=POINTER
@@ -76,10 +77,14 @@ touch_keys() {   # the key bar (x11-prefs.sh's KEYS) with the mode key named aft
 x11_profile() {   # phone | monitor
   [[ $1 == "${x11_profile_now:-}" ]] && return 0
   if [[ $1 == phone ]]; then
+    # Linux at a lower resolution, enlarged (~/.dockstation/phone-scale %, default 200): buttons,
+    # title bars and text big enough for fingers. The monitor stays at its native resolution.
     termux-x11-preference showAdditionalKbd:true additionalKbdVisible:true \
-      touchMode:"$(phone_touch_mode)" > /dev/null 2>&1 && touch_keys
+      touchMode:"$(phone_touch_mode)" displayResolutionMode:scaled \
+      displayScale:"$(phone_scale)" > /dev/null 2>&1 && touch_keys
   else
-    termux-x11-preference showAdditionalKbd:false touchMode:1 > /dev/null 2>&1
+    termux-x11-preference showAdditionalKbd:false touchMode:1 displayResolutionMode:native \
+      displayScale:100 > /dev/null 2>&1
   fi || return 0   # Termux:X11 missing or not answering: try again at the next change
   x11_profile_now=$1
   log "Termux:X11 set up for the $1"
