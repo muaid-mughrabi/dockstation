@@ -96,7 +96,7 @@ index 52e0a47..9b5b1e6 100644
  
  // Macros to enable backwards compability codepaths for older versions of
 diff --git a/cast/standalone_sender/looping_file_cast_agent.cc b/cast/standalone_sender/looping_file_cast_agent.cc
-index c524857..bcb9bbe 100644
+index c524857..6ea8a93 100644
 --- a/cast/standalone_sender/looping_file_cast_agent.cc
 +++ b/cast/standalone_sender/looping_file_cast_agent.cc
 @@ -4,6 +4,8 @@
@@ -120,6 +120,20 @@ index c524857..bcb9bbe 100644
  
    OSP_VLOG << "Starting session negotiation.";
    Error negotiation_error;
+@@ -468,10 +475,10 @@ void LoopingFileCastAgent::OnInputMessage(InputMessage message) {
+ 
+ void LoopingFileCastAgent::OnStatisticsUpdated(
+     const SenderStats& updated_stats) {
+-  // Only log every 10 times, or roughly every 5 seconds.
+-  constexpr int kLoggingInterval = 10;
++  // Only log every 20 times, or roughly every 10 seconds (Dockstation: always, for tuning).
++  constexpr int kLoggingInterval = 20;
+   if ((num_times_on_statistics_updated_called_++ % kLoggingInterval) == 0) {
+-    OSP_VLOG << __func__ << ": updated_stats=" << updated_stats;
++    OSP_LOG_INFO << __func__ << ": updated_stats=" << updated_stats;
+   }
+   last_reported_statistics_ = std::make_optional<SenderStats>(updated_stats);
+ }
 diff --git a/cast/standalone_sender/looping_file_sender.cc b/cast/standalone_sender/looping_file_sender.cc
 index 9453870..97ea41a 100644
 --- a/cast/standalone_sender/looping_file_sender.cc
@@ -159,10 +173,10 @@ index 9453870..97ea41a 100644
    // "file not found" errors. However, if only one track fails, then keep
    // going.
 diff --git a/cast/standalone_sender/simulated_capturer.cc b/cast/standalone_sender/simulated_capturer.cc
-index 4ec6750..872e04a 100644
+index 4ec6750..ae1d1a6 100644
 --- a/cast/standalone_sender/simulated_capturer.cc
 +++ b/cast/standalone_sender/simulated_capturer.cc
-@@ -4,6 +4,14 @@
+@@ -4,6 +4,16 @@
  
  #include "cast/standalone_sender/simulated_capturer.h"
  
@@ -174,10 +188,12 @@ index 4ec6750..872e04a 100644
 +#include <xcb/xcb.h>
 +#include <xcb/xfixes.h>
 +
++#include "libyuv/convert.h"
++
  #include <libavformat/version.h>
  
  #include <algorithm>
-@@ -39,7 +47,14 @@ SimulatedCapturer::SimulatedCapturer(Environment& environment,
+@@ -39,7 +49,14 @@ SimulatedCapturer::SimulatedCapturer(Environment& environment,
        observer_(observer),
        packet_(MakeUniqueAVPacket()),
        decoded_frame_(MakeUniqueAVFrame()),
@@ -193,7 +209,7 @@ index 4ec6750..872e04a 100644
    if (!format_context_) {
      OnError("MakeUniqueAVFormatContext", AVERROR_UNKNOWN);
      return;  // Capturer is halted (unable to start).
-@@ -69,7 +84,9 @@ SimulatedCapturer::SimulatedCapturer(Environment& environment,
+@@ -69,7 +86,9 @@ SimulatedCapturer::SimulatedCapturer(Environment& environment,
    // actually silently freezes if this is 10 or more. Thus, 8 is used for the
    // max here, just to be safe.
    decoder_context_->thread_count =
@@ -204,7 +220,7 @@ index 4ec6750..872e04a 100644
    const int params_result = avcodec_parameters_to_context(
        decoder_context_.get(),
        format_context_->streams[stream_index_]->codecpar);
-@@ -85,11 +102,343 @@ SimulatedCapturer::SimulatedCapturer(Environment& environment,
+@@ -85,11 +104,364 @@ SimulatedCapturer::SimulatedCapturer(Environment& environment,
      return;  // Capturer is halted (unable to start).
    }
  
@@ -297,6 +313,24 @@ index 4ec6750..872e04a 100644
 +  h &= ~1;
 +  if (in->format == AV_PIX_FMT_YUV420P && w == in->width && h == in->height) {
 +    return in;
++  }
++  // The X screen at its own size: libyuv (ARM NEON), several times faster than swscale here.
++  if ((in->format == AV_PIX_FMT_BGR0 || in->format == AV_PIX_FMT_BGRA) &&
++      w == (in->width & ~1) && h == (in->height & ~1)) {
++    AVFrame* out = av_frame_alloc();
++    out->format = AV_PIX_FMT_YUV420P;
++    out->width = w;
++    out->height = h;
++    if (av_frame_get_buffer(out, 32) < 0) {
++      av_frame_free(&out);
++      av_frame_free(&in);
++      return nullptr;
++    }
++    libyuv::ARGBToI420(in->data[0], in->linesize[0], out->data[0], out->linesize[0],
++                       out->data[1], out->linesize[1], out->data[2], out->linesize[2], w, h);
++    out->pts = in->pts;
++    av_frame_free(&in);
++    return out;
 +  }
 +  live_sws_ = sws_getCachedContext(
 +      live_sws_, in->width, in->height, static_cast<AVPixelFormat>(in->format),
@@ -490,6 +524,7 @@ index 4ec6750..872e04a 100644
 +      ++dropped;
 +      continue;
 +    }
++    const Clock::time_point captured = now_();  // the frame's reference time
 +    AVFrame* frame = grabber.Grab();
 +    const auto grabbed_at = std::chrono::steady_clock::now();
 +    if (!frame) {
@@ -518,10 +553,10 @@ index 4ec6750..872e04a 100644
 +      continue;
 +    }
 +    ++live_frames_queued_;
-+    task_runner_.PostTask([this, alive = alive_, frame]() mutable {
++    task_runner_.PostTask([this, alive = alive_, frame, captured]() mutable {
 +      if (*alive) {
 +        --live_frames_queued_;
-+        OnLiveFrame(frame);
++        OnLiveFrame(frame, captured);
 +      }
 +      av_frame_free(&frame);
 +    });
@@ -536,21 +571,23 @@ index 4ec6750..872e04a 100644
 +  });
 +}
 +
-+void SimulatedCapturer::OnLiveFrame(AVFrame* frame) {
-+  // Live: the reference time is now (minus what the audio resampler holds).
++void SimulatedCapturer::OnLiveFrame(AVFrame* frame,
++                                    std::optional<Clock::time_point> captured) {
++  // Live: the reference time is when the frame was grabbed (xshm), else now (minus what the
++  // audio resampler holds). The receiver shows a frame at its reference time + its buffer.
 +  const Clock::time_point now = now_();
++  const Clock::time_point reference = captured.value_or(now);
 +  const auto adjustment = ProcessDecodedFrame(*frame);
 +  if (!adjustment) {
 +    return;
 +  }
-+  DeliverDataToClient(*frame, now - std::chrono::milliseconds(1), now,
-+                      now + *adjustment);
++  DeliverDataToClient(*frame, reference, now, reference + *adjustment);
 +}
  
  void SimulatedCapturer::SetPlaybackRate(double rate) {
    playback_rate_is_non_zero_ = rate > 0;
 diff --git a/cast/standalone_sender/simulated_capturer.h b/cast/standalone_sender/simulated_capturer.h
-index 5dcb0bc..c3fe609 100644
+index 5dcb0bc..9285bc7 100644
 --- a/cast/standalone_sender/simulated_capturer.h
 +++ b/cast/standalone_sender/simulated_capturer.h
 @@ -7,11 +7,15 @@
@@ -569,7 +606,7 @@ index 5dcb0bc..c3fe609 100644
  #include "platform/api/time.h"
  #include "util/alarm.h"
  
-@@ -82,6 +86,14 @@ class SimulatedCapturer {
+@@ -82,6 +86,15 @@ class SimulatedCapturer {
        const AVRational& time_base);
  
   private:
@@ -579,12 +616,13 @@ index 5dcb0bc..c3fe609 100644
 +  void XshmLoop(std::string display);
 +  AVFrame* ConvertLiveFrame(AVFrame* frame);
 +  void PostLiveError(const char* what, int av_errnum);
-+  void OnLiveFrame(AVFrame* frame);
++  void OnLiveFrame(AVFrame* frame,
++                   std::optional<Clock::time_point> captured = std::nullopt);
 +
    // Reads the next frame from the file, sends it to the decoder, and schedules
    // a future ConsumeNextDecodedFrame() call to continue processing.
    void StartDecodingNextFrame();
-@@ -115,6 +127,14 @@ class SimulatedCapturer {
+@@ -115,6 +128,14 @@ class SimulatedCapturer {
    // Used to determine playback rate. Currently, we only support "playing"
    // at 1x speed, or "pausing" at 0x speed.
    bool playback_rate_is_non_zero_ = true;
@@ -600,7 +638,7 @@ index 5dcb0bc..c3fe609 100644
  
  // Emits the primary audio stream from a file.
 diff --git a/cast/standalone_sender/streaming_vpx_encoder.cc b/cast/standalone_sender/streaming_vpx_encoder.cc
-index 2ea3ee6..4e1d92e 100644
+index 2ea3ee6..c8c9f52 100644
 --- a/cast/standalone_sender/streaming_vpx_encoder.cc
 +++ b/cast/standalone_sender/streaming_vpx_encoder.cc
 @@ -4,6 +4,8 @@
@@ -612,7 +650,23 @@ index 2ea3ee6..4e1d92e 100644
  #include <vpx/vp8cx.h>
  
  #include <chrono>
-@@ -278,7 +280,10 @@ void StreamingVpxEncoder::PrepareEncoder(int width,
+@@ -149,6 +151,15 @@ void StreamingVpxEncoder::EncodeAndSend(
+                  << "] Dropping: In-flight media duration would be too high.";
+     return;
+   }
++  {
++    // Dockstation (live screen): while one frame already waits for the encoder, drop this one
++    // instead of queueing it; a fresher one follows. Otherwise a slow stretch (a busy picture)
++    // builds a queue, and the delay grows without bound (seen at 60 fps: 3.5 s).
++    std::lock_guard<std::mutex> lock(mutex_);
++    if (!encode_queue_.empty()) {
++      return;
++    }
++  }
+ 
+   Clock::duration frame_duration = frame.duration;
+   if (frame_duration <= Clock::duration::zero()) {
+@@ -278,7 +289,10 @@ void StreamingVpxEncoder::PrepareEncoder(int width,
    }
  
    if (!is_encoder_initialized()) {

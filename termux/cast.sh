@@ -23,6 +23,10 @@ ROOTFS="$PREFIX/var/lib/proot-distro/containers/debian/rootfs"
 [[ -d $ROOTFS ]] || ROOTFS="$PREFIX/var/lib/proot-distro/installed-rootfs/debian"
 
 running() { [[ -f $PIDFILE ]] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
+setting() {   # file default — a number from ~/.dockstation/<file>, else the default
+  local v; v=$(cat "$STATE/$1" 2>/dev/null)
+  [[ $v =~ ^[0-9]+$ ]] && echo "$v" || echo "$2"
+}
 
 # Sound: a "TV" output in Linux's PulseAudio (a null sink whose monitor the sender reads), made the
 # default while casting, with everything playing moved to it; the previous output comes back after.
@@ -64,14 +68,17 @@ case "${1:-status}" in
     [[ -x $ROOTFS$SENDER ]] || { echo "the sender is not installed (see debian/cast/build.sh)" >&2; exit 1; }
     tv_sound_on
     echo "$ip $name" > "$STATE/cast-target"
+    [[ $(stat -c %s "$LOG" 2>/dev/null || echo 0) -gt 5000000 ]] && mv -f "$LOG" "$LOG.old"
     echo "$(date '+%F %T') casting to $ip ($name)" >> "$LOG"
     # One encode thread (proot makes thread synchronisation very slow: 4 threads were 6x slower);
-    # 100 ms receiver buffer instead of 400 (home Wi-Fi; a mouse needs the pointer soon). The screen
-    # through MIT-SHM 1.2 (the X server passes the memory as a file descriptor; proot's System V
-    # shared memory, which FFmpeg's x11grab would use, fails here), 30 frames per second.
+    # 85 ms receiver buffer instead of 400 (~cast-delay-ms; measured on home Wi-Fi: 100 and 85 ms
+    # 1.6 % late frames, 70 ms 5.6 %). The screen through MIT-SHM 1.2 (the X server passes the
+    # memory as a file descriptor; proot's System V shared memory, which FFmpeg's x11grab would
+    # use, fails here), 30 frames per second (~cast-fps; at 60 one encode thread cannot keep up).
     setsid proot-distro login --isolated --shared-tmp --no-sysvipc debian -- \
-      env DISPLAY=:0 PULSE_SERVER=tcp:127.0.0.1 CAST_THREADS=1 CAST_DELAY_MS=100 \
-      CAST_AUDIO=live:pulse:tv.monitor CAST_SIZE=1920x1080 CAST_FPS=30 \
+      env DISPLAY=:0 PULSE_SERVER=tcp:127.0.0.1 CAST_THREADS=1 \
+      CAST_DELAY_MS="$(setting cast-delay-ms 85)" CAST_FPS="$(setting cast-fps 30)" \
+      CAST_AUDIO=live:pulse:tv.monitor CAST_SIZE=1920x1080 \
       "$SENDER" "$ip:8009" live:xshm::0 >> "$LOG" 2>&1 < /dev/null &
     echo $! > "$PIDFILE"
     ;;

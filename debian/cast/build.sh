@@ -9,7 +9,7 @@
 # :0 through MIT-SHM 1.2, or any FFmpeg device like "live:x11grab::0"; CAST_AUDIO=
 # "live:pulse:tv.monitor"), read on a thread of its own; settings by environment: CAST_THREADS
 # (encoder threads), CAST_DELAY_MS (receiver buffer), CAST_SIZE (WxH), CAST_FPS.
-# Linked against Debian 13's FFmpeg, libvpx and Opus (installed on the phone with the desktop).
+# Linked against Debian 13's FFmpeg, libvpx, Opus, XCB and libyuv (--install installs them).
 #
 # Why Docker: Chromium's build tools exist for x86-64 Linux hosts, not for an arm64 phone, so an
 # x86-64 container cross-compiles for arm64 against a Debian 13 arm64 sysroot made in an arm64
@@ -25,11 +25,11 @@ docker volume create "$VOLUME" > /dev/null
 
 echo "== Debian 13 arm64 sysroot"
 docker run --rm --platform linux/arm64 -v "$VOLUME":/work debian:trixie bash -euc '
-  [ -f /work/sysroot/.done-2 ] && exit 0
+  [ -f /work/sysroot/.done-3 ] && exit 0
   apt-get update -qq
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libc6-dev libgcc-14-dev \
     linux-libc-dev libavcodec-dev libavformat-dev libavdevice-dev libavutil-dev libswresample-dev \
-    libswscale-dev libvpx-dev libopus-dev libxcb1-dev libxcb-shm0-dev libxcb-xfixes0-dev > /dev/null
+    libswscale-dev libvpx-dev libopus-dev libxcb1-dev libxcb-shm0-dev libxcb-xfixes0-dev libyuv-dev > /dev/null
   rm -rf /work/sysroot; mkdir -p /work/sysroot/usr/lib
   cp -a /usr/include /work/sysroot/usr/
   cp -a /usr/lib/aarch64-linux-gnu /usr/lib/gcc /usr/lib/linux /work/sysroot/usr/lib/
@@ -39,7 +39,7 @@ docker run --rm --platform linux/arm64 -v "$VOLUME":/work debian:trixie bash -eu
   for l in liblapack.so.3 libblas.so.3; do
     t=$(ls -d lapack/$l blas/$l 2> /dev/null | head -1); [ -n "$t" ] && ln -sfn "$t" $l
   done
-  touch /work/sysroot/.done-2'
+  touch /work/sysroot/.done-3'
 
 echo "== Open Screen $OPENSCREEN + patch, cross-compiled for arm64"
 docker run --rm --platform linux/amd64 -v "$VOLUME":/work -v "$PWD":/src debian:trixie bash -euc '
@@ -61,7 +61,7 @@ docker run --rm --platform linux/amd64 -v "$VOLUME":/work -v "$PWD":/src debian:
   gn gen out/arm64 --args="is_debug=false use_glib=false target_os=\"linux\" target_cpu=\"arm64\"
     target_sysroot=\"/work/sysroot\" have_ffmpeg=true have_libopus=true have_libvpx=true
     ffmpeg_libs=[\"avcodec\",\"avformat\",\"avutil\",\"swresample\",\"swscale\",\"avdevice\",
-      \"xcb\",\"xcb-shm\",\"xcb-xfixes\"]" > /dev/null
+      \"xcb\",\"xcb-shm\",\"xcb-xfixes\",\"yuv\"]" > /dev/null
   autoninja -C out/arm64 cast_sender | tail -1
   cp out/arm64/cast_sender /src/'"$OUT"'/dockstation-cast-sender
   file /src/'"$OUT"'/dockstation-cast-sender | cut -d, -f1-2'
@@ -71,5 +71,5 @@ if [[ ${1:-} == --install ]]; then
   ../../android/termux.sh 'R=$PREFIX/var/lib/proot-distro/containers/debian/rootfs; [ -d $R ] || R=$PREFIX/var/lib/proot-distro/installed-rootfs/debian; cat > $R/usr/local/bin/dockstation-cast-sender && chmod 755 $R/usr/local/bin/dockstation-cast-sender && echo installed' \
     < "$OUT/dockstation-cast-sender"
   # Its libraries (Debian 13): FFmpeg (screen and sound capture, scaling), libvpx, Opus.
-  ../../android/termux.sh 'proot-distro login --isolated --shared-tmp debian -- env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libavcodec61 libavformat61 libavdevice61 libavutil59 libswresample5 libswscale8 libvpx9 libopus0 libxcb1 libxcb-shm0 libxcb-xfixes0 < /dev/null > /dev/null && echo "libraries ok"'
+  ../../android/termux.sh 'proot-distro login --isolated --shared-tmp debian -- env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libavcodec61 libavformat61 libavdevice61 libavutil59 libswresample5 libswscale8 libvpx9 libopus0 libxcb1 libxcb-shm0 libxcb-xfixes0 libyuv0 < /dev/null > /dev/null && echo "libraries ok"'
 fi

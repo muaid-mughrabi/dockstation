@@ -834,3 +834,17 @@ as an extra that nothing depends on.
   and passes a file descriptor (`ShmCreateSegment`): no System V IPC. The patch's own capture
   (`live:xshm::0`, XFixes for the pointer): **30 fps** steady at 1920x1080, grab 1.5–2 ms, BGR0 →
   I420 18 ms, no frames skipped for the encoder.
+
+## 43. Cast to TV: shorter delay (85 ms buffer, libyuv, bounded encoder queue)
+
+- User: much better, a little more responsiveness would help. Statistics now logged every ~10 s
+  (`OnStatisticsUpdated` → cast.log), the capture thread every 10 s.
+- Conversion BGR0 → I420 at 1080p: swscale 18 ms, **libyuv** `ARGBToI420` (NEON) 7–8 ms.
+- Reference time = when the frame was grabbed (was: after conversion).
+- Pipeline at 30 fps: capture latency ~13 ms, encode ~30 ms (libvpx adapts its speed to the frame
+  time), network ~7 ms. Receiver buffer, late frames: 100 ms 9/595, 85 ms 14/893, 70 ms 51/903.
+- 60 fps: one encode thread cannot keep up, the encoder's queue grew and the delay reached 3.5 s.
+  The encoder queue now holds at most one waiting frame (newer frames are dropped meanwhile), so
+  a slow stretch cannot build up delay.
+- Default 30 fps, 85 ms (`~/.dockstation/cast-fps`, `cast-delay-ms`): end to end 80–99 ms for
+  887 of 898 frames, 2 late.
