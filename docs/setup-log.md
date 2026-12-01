@@ -748,7 +748,7 @@ as an extra that nothing depends on.
   pointer was visible there (user's eyes; reveal off). A real touch in trackpad mode is the input
   Termux:X11 waits for, and the state survives the move between displays.
 
-## 39. Linux on the phone: bigger, fewer keys
+## 39. Linux on the phone: fewer keys (and a size change, undone)
 
 - `displayResolutionMode:scaled` + `displayScale:200` while Linux is on the phone (dockstationd's
   phone profile; `~/.dockstation/phone-scale`): X gets 552x1183 instead of 1116x2480 (minus bars) and
@@ -756,3 +756,6 @@ as an extra that nothing depends on.
   monitor profile sets `native`/`100` back. No XFCE settings change, so the monitor is unaffected.
 - Key bar: one row (keyboard, Esc, Tab, Ctrl, Alt, arrows, TOUCH) instead of 16 keys in two rows;
   Home/PgUp/PgDn/End are swipe-ups on the arrows, Termux:X11's preferences on TOUCH.
+- The 200% size was undone at the user's request: the enlarged picture made text visibly less sharp,
+  even with `displayFilteringMode:nearest` (doubled pixels instead of smoothing). Linux is shown at
+  the phone's full resolution again (`native`, `100`, `bilinear`); the one-row key bar stays.
