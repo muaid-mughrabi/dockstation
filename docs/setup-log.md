@@ -657,3 +657,14 @@ mouse nothing could type or click at all.
   opens the touchpad only without a physical keyboard or mouse (`Screens.hasExternalInput`).
 - **"3 Dockstation apps":** home-screen icons placed for 0.17's extra launcher icons (Linux files,
   Touchpad) can stay behind after those stopped being launcher icons; remove them by hand.
+
+## 34. "Closed unexpectedly" in Brave after the desktop stopped itself
+
+Brave's profile said `"exit_type":"Crashed"` with no crash reports: the desktop's idle stop sent
+SIGTERM to the whole session (`kill -- -<sid>`), proot got it too, ended at once and, with
+`--kill-on-exit`, killed Brave before it could close. So Brave showed "closed unexpectedly" and
+recovered at the next start, on top of a cold start of the whole desktop.
+`desktop.sh stop` now first sends SIGTERM to the session's programs only (not proot nor XFCE's own
+parts), waits up to 15 s, then ends the session. A throwaway Brave closed that way in 1 s and recorded
+`"exit_type":"SessionEnded"` (opens normally). Pausing the desktop (SIGSTOP) instead was considered
+and not taken.

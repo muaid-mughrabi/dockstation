@@ -25,6 +25,25 @@ pulse_pids() { pgrep -f "^$PREFIX/bin/pulseaudio( |\$)"; }
 virgl_pids() { pgrep -f "^($PREFIX/bin/)?virgl_test_server_android( |\$)"; }
 session_running() { [[ -f $SESSION_PID ]] && kill -0 "$(cat "$SESSION_PID")" 2>/dev/null; }
 input_running() { [[ -f $INPUT_PID ]] && kill -0 "$(cat "$INPUT_PID")" 2>/dev/null; }
+# Ask the desktop's programs to quit (SIGTERM, what a normal shutdown sends) before the session ends:
+# browsers then save their state and tabs and open normally next time, instead of "closed
+# unexpectedly" plus recovery. Not proot itself (it would end at once and kill everything, its
+# --kill-on-exit) nor the desktop's own parts, which go with the session afterwards.
+CORE='proot$|(^|/)(xfce4-session|xfwm4|xfce4-panel|xfdesktop|xfsettingsd|xfconfd|wrapper-2[.]0|Thunar|dbus-launch|dbus-daemon|bash|sh)$'
+session_apps() {   # pids of programs in the session $1 (its session id) apart from the CORE ones
+  ps -e -o pid=,sid=,comm= | awk -v s="$1" -v core="$CORE" '$2 == s && $3 !~ core {print $1}'
+}
+close_apps() {   # $1 = session id; waits up to 15 s
+  local pids i
+  pids=$(session_apps "$1")
+  [[ -n $pids ]] || return 0
+  kill -TERM $pids 2>/dev/null
+  for i in $(seq 30); do
+    [[ -z $(session_apps "$1") ]] && return 0
+    sleep 0.5
+  done
+  echo "Some programs did not quit within 15 s: ending them" >&2
+}
 token() {
   [[ -s $TOKEN_FILE ]] || { head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32 > "$TOKEN_FILE"; chmod 600 "$TOKEN_FILE"; }
   cat "$TOKEN_FILE"
@@ -86,7 +105,10 @@ case "${1:-status}" in
     # "am start" cannot choose a display and would put Linux on the phone screen).
     ;;
   stop)
-    if session_running; then kill -- -"$(cat "$SESSION_PID")" 2>/dev/null || kill "$(cat "$SESSION_PID")"; fi
+    if session_running; then
+      close_apps "$(cat "$SESSION_PID")"   # setsid: the session id is the launcher's pid
+      kill -- -"$(cat "$SESSION_PID")" 2>/dev/null || kill "$(cat "$SESSION_PID")"
+    fi
     rm -f "$SESSION_PID"
     if input_running; then kill -- -"$(cat "$INPUT_PID")" 2>/dev/null || kill "$(cat "$INPUT_PID")"; fi
     rm -f "$INPUT_PID"
