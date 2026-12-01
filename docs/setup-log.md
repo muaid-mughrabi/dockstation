@@ -678,3 +678,8 @@ and only after it received input itself; a taken mouse never gives it any. Shown
 `input touchscreen -d <monitor> swipe` on its view (trackpad mode: moves, no click) and the pointer
 appeared in the screenshot. App 0.18 now does that as an accessibility gesture (out and back, 80 px,
 `canPerformGestures`) whenever it takes the mouse (`InputRouterService.revealPointer`).
+- Recorded sequence (Linux on the phone in touch mode, then the monitor plugged in): the mouse first
+  landed on the phone (`Pointer Display ID: 0`), the app took it (Android's arrow on the phone moves
+  too: Android positions it before the accessibility filter consumes the event, hence a "double
+  pointer"), and 3 s later, after the reveal swipe on the monitor, Android moved the mouse to the
+  monitor and the app let go. A touch on the phone did not move a mouse that was on the monitor.
