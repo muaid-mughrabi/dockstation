@@ -7,6 +7,7 @@ token dockstationd hands the app (~/.dockstation/input.token); allowed commands 
 dockstationd's FIFO. Replies "ok" or "no".
 
   linux   show the Linux desktop; on the phone screen it is started first if it was stopped
+  reveal  make Termux:X11 show its pointer on the monitor (dockstationd's reveal_pointer)
 """
 import hmac
 import os
@@ -15,7 +16,7 @@ import socketserver
 STATE = os.path.expanduser("~/.dockstation")
 FIFO = os.path.join(os.environ.get("PREFIX", "/data/data/com.termux/files/usr"), "tmp/dockstation.cmd")
 PORT = 47813
-ALLOWED = {"linux"}
+ALLOWED = {"linux", "reveal"}
 
 
 def token():

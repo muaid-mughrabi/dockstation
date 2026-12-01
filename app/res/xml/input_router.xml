@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Reads which window is focused on which display (window changes only, no content events)
      and may filter hardware key events; the mouse is watched, and taken only while it is on the
-     phone with Linux on the monitor (see MouseRouter). Gestures: one small swipe on Linux on the
-     monitor when the mouse is taken, so that Termux:X11 shows its pointer (it does only after
-     input of its own). -->
+     phone with Linux on the monitor (see MouseRouter). -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowsChanged|typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagRetrieveInteractiveWindows|flagRequestFilterKeyEvents"
-    android:canPerformGestures="true"
     android:canRequestFilterKeyEvents="true"
     android:canRetrieveWindowContent="true"
     android:description="@string/input_router_description"

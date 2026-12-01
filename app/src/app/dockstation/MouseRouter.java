@@ -46,6 +46,7 @@ final class MouseRouter {
     private boolean taking;
     private float restX, restY;
     int takes;   // for "status"
+    volatile String lastEvent = "-";   // source and display of the last mouse event seen
 
     MouseRouter(AccessibilityService service, Host host, InputLink link) {
         this.service = service;
@@ -63,7 +64,8 @@ final class MouseRouter {
     }
 
     String status() {
-        return !supported ? "unsupported" : (taking ? "taken" : "watching") + ",takes=" + takes;
+        return !supported ? "unsupported" : (taking ? "taken" : "watching") + ",takes=" + takes
+                + ",last=" + lastEvent;
     }
 
     /** Re-check after window/display changes: stop taking the mouse when it no longer applies. */
@@ -73,6 +75,14 @@ final class MouseRouter {
 
     void onMotionEvent(MotionEvent e) {
         if (!supported) return;
+        lastEvent = "0x" + Integer.toHexString(e.getSource()) + "@" + displayOf(e);   // for "status"
+        // Captured mouse (relative events): an app holds the mouse, normally Termux:X11 on the
+        // monitor. Such events report display 0 although they are not on the phone; taking them
+        // starved Termux:X11, which then drew no pointer at all. Leave them alone.
+        if (e.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)) {
+            if (taking) observe();
+            return;
+        }
         int display = displayOf(e);
         if (!taking) {
             if (display == Display.DEFAULT_DISPLAY && host.linuxOnMonitor()) take();

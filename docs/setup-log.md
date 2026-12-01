@@ -706,3 +706,23 @@ appeared in the screenshot. App 0.18 now does that as an accessibility gesture (
   the app's status reports `reveal=<count>,<sent|done|cancelled>@<display>`.
 - **Touch mode visible:** the key bar's mode key reads TOUCH or POINTER (the bar is rewritten through
   the CHANGE_PREFERENCE broadcast), and switching shows a Linux notification.
+
+## 37. The missing pointer, solved by a real touch through the phone's own adb
+
+Experiments (pointer visibility judged by the user's eyes and screenshots; `screencap` does show
+Termux:X11's pointer surface, but only where it is):
+- Hidden pointer reproduced without unplugging: Linux to the phone (`touchMode:3`), one direct touch,
+  back to the monitor (`touchMode:1`). Only switching modes, or moving between displays without a
+  touch, did not hide it.
+- Did not bring it back: XTest motion from dockstation-input, toggling the key bar, moving the focus
+  with an own activity on the monitor (Termux:X11 then dropped its pointer capture and did not take
+  it again), an accessibility gesture with `setDisplayId` (reported completed, yet a one-way swipe
+  did not even move Linux's pointer: it never reached Termux:X11).
+- Brought it back: `input touchscreen -d <monitor> swipe ...` (a real touch: Termux:X11 gets input
+  of its own and the monitor gets the focus), and a phone rotation (Termux:X11 rebuilds its view).
+Fix: dockstationd's `reveal_pointer` makes two short swipes (out and back) on the monitor through the
+phone's own Wireless debugging (`stream.py check`, as the TV stream): when a monitor connects, and
+when the app takes the mouse (request `reveal` via request.py, at most every 5 s). Verified twice:
+after a real re-plug, and after the reproduced phone-touch sequence the pointer was visible. Needs
+Wireless debugging on; without it nothing changes. The app's status now shows the last mouse event
+(`mouse=...,last=<source>@<display>`).

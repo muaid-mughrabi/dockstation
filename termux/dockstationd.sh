@@ -81,6 +81,25 @@ x11_profile() {   # phone | monitor
   x11_profile_now=$1
   log "Termux:X11 set up for the $1"
 }
+# Termux:X11 hides its pointer after a direct touch on the phone and shows it again only after
+# input of its own: plugging in a monitor then left Linux there without a visible pointer (and the
+# mouse with the phone). A touch on the monitor fixes it, and only a real one does (an accessibility
+# gesture from the app never reached Termux:X11): two short swipes, out and back, through the
+# phone's own Wireless debugging, as the TV stream uses it. Without it: nothing happens.
+reveal_pointer() {   # $1 = monitor display; at most every 5 s
+  local d=$1 now serial size x y
+  now=$(date +%s)
+  [[ -n $d ]] && (( now - ${revealed_at:-0} >= 5 )) || return 0
+  revealed_at=$now
+  (
+    serial=$(timeout 30 python3 "$HERE/stream.py" check 2>/dev/null) || exit 0
+    size=$(display_size "$d"); [[ $size == *x* ]] || exit 0
+    x=$(( ${size%x*} / 2 )); y=$(( ${size#*x} / 2 ))
+    timeout 10 adb -s "$serial" shell input touchscreen -d "$d" swipe $x $y $((x + 60)) $y 120
+    timeout 10 adb -s "$serial" shell input touchscreen -d "$d" swipe $((x + 60)) $y $x $y 120
+    log "pointer shown on display $d"
+  ) > /dev/null 2>&1 &
+}
 toggle_touch_mode() {   # "touchmode": only for the phone screen (a monitor has a real mouse)
   [[ ${x11_profile_now:-} == phone ]] || { log "touchmode: only for Linux on the phone screen"; return; }
   local next=pointer; [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && next=direct
@@ -206,7 +225,7 @@ run() {
   ensure_sshd_config
   [[ -p $FIFO ]] || { rm -f "$FIFO"; mkfifo -m 600 "$FIFO"; }
   exec 3<> "$FIFO"          # read-write: opening never blocks, and writers never see "no reader"
-  local shown="" shown_stream="" missing=0 line undocked_since idle_checked=0 x11_profile_now=""
+  local shown="" shown_stream="" missing=0 line undocked_since idle_checked=0 x11_profile_now="" revealed_at=0
   undocked_since=$(date +%s)   # until a monitor appears
   [[ -n $(external_display) ]] || x11_profile phone
   while true; do
@@ -223,6 +242,7 @@ run() {
       "$HERE/desktop.sh" start >> "$LOG" 2>&1
       x11_profile monitor
       show_linux "$d"
+      [[ -n $shown_stream ]] || reveal_pointer "$d"
       # No keyboard or mouse plugged in: the app opens the phone as touchpad and keyboard.
       [[ -n $shown_stream ]] || app touchpad
       shown=$d
@@ -261,6 +281,7 @@ run() {
           fi ;;
         check) ;;   # stream.py: a TV connected or left, look at the displays now
         touchmode) toggle_touch_mode ;;
+        reveal) [[ -n $shown && -z $shown_stream ]] && reveal_pointer "$shown" ;;   # the app took the mouse
         play\ *) read -r _ url start <<< "$line"; play_video "$url" "$start" ;;
         *) log "ignored command: $line" ;;
       esac
