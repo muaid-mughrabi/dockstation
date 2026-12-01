@@ -75,11 +75,15 @@ case "${1:-status}" in
     # 1.6 % late frames, 70 ms 5.6 %). The screen through MIT-SHM 1.2 (the X server passes the
     # memory as a file descriptor; proot's System V shared memory, which FFmpeg's x11grab would
     # use, fails here), 30 frames per second (~cast-fps; at 60 one encode thread cannot keep up).
-    setsid proot-distro login --isolated --shared-tmp --no-sysvipc debian -- \
+    # The log without the per-packet lines (resends, drops: 46 MB in 25 minutes otherwise).
+    export DELAY_MS FPS LOG SENDER ip
+    DELAY_MS=$(setting cast-delay-ms 85) FPS=$(setting cast-fps 30)
+    setsid bash -c 'proot-distro login --isolated --shared-tmp --no-sysvipc debian -- \
       env DISPLAY=:0 PULSE_SERVER=tcp:127.0.0.1 CAST_THREADS=1 \
-      CAST_DELAY_MS="$(setting cast-delay-ms 85)" CAST_FPS="$(setting cast-fps 30)" \
+      CAST_DELAY_MS="$DELAY_MS" CAST_FPS="$FPS" \
       CAST_AUDIO=live:pulse:tv.monitor CAST_SIZE=1920x1080 \
-      "$SENDER" "$ip:8009" live:xshm::0 >> "$LOG" 2>&1 < /dev/null &
+      "$SENDER" "$ip:8009" live:xshm::0 2>&1 < /dev/null \
+      | grep -av --line-buffered -E "KICKSTART|RETRANSMITTING|Dropping:|MAX_DURATION_IN_FLIGHT" >> "$LOG"' &
     echo $! > "$PIDFILE"
     ;;
   stop)

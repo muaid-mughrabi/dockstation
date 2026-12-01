@@ -848,3 +848,21 @@ as an extra that nothing depends on.
   a slow stretch cannot build up delay.
 - Default 30 fps, 85 ms (`~/.dockstation/cast-fps`, `cast-delay-ms`): end to end 80–99 ms for
   887 of 898 frames, 2 late.
+
+## 44. Cast to TV: the audio never arrived; the Chromecast on 2.4 GHz
+
+- With the TV's PC mode on, the user found it much better but saw occasional flickering. The phone
+  is on the router's 5 GHz band (5300 MHz, 11ac, 526 Mbps); the Chromecast on its **2.4 GHz** band
+  (BSSID ...:1f = 2462 MHz in the phone's scan; the Chromecast's own `/setup/eureka_info` on port
+  8008/8443 gives the BSSID and signal -51 dBm, not the band). Same network name for both bands.
+- cast.log had grown to 46 MB in 25 minutes. In it: 118,445 "AUDIO Dropping: In-flight duration
+  would be too high", 124k "MAX_DURATION_IN_FLIGHT check failed" (audio SSRC), 27k kickstarts;
+  audio statistics: `TimeSinceLastReceiverResponseMs` 1,198,720 — the Chromecast had never
+  acknowledged one audio frame. Video was fine (0.7 % late).
+- Cause: live audio was stamped with the time it reached the sender's main thread; PulseAudio
+  delivers in bursts, so the Opus encoder saw "audio gap ... skipping ahead" and "Reference time
+  went *backwards*", and the receiver took none of it. Fix: reference times from the device's
+  own timestamps (pts) anchored to the clock, re-anchored only when 200 ms off. After: the audio
+  receiver answers within 14 ms, 9 of 1046 packets resent, no late frames.
+- cast.sh filters the per-packet lines (kickstarts, resends, drops, in-flight checks) out of
+  cast.log.
