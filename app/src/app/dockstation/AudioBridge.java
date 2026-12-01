@@ -37,6 +37,8 @@ final class AudioBridge {
     volatile String lastError = "-";
     volatile int attempts;
     volatile long stageSince = System.currentTimeMillis();
+    /** Last turn of the pump loop: at least every 0.5 s (read timeout) unless something blocks. */
+    volatile long pumpBeat = System.currentTimeMillis();
 
     AudioBridge(Context context) {
         this.context = context.getApplicationContext();
@@ -62,7 +64,10 @@ final class AudioBridge {
     void restartIfStuck(long ms) {
         String st = stage;
         boolean blocking = "release-track".equals(st) || "new-track".equals(st) || "close-socket".equals(st);
-        if (blocking && System.currentTimeMillis() - stageSince > ms) {
+        // Also a pump that stopped turning: seen hanging for 12 minutes in a blocked AudioTrack
+        // write after the app was reinstalled, while PulseAudio had long closed the connection.
+        boolean pumpHung = "pump".equals(st) && System.currentTimeMillis() - pumpBeat > ms;
+        if ((blocking && System.currentTimeMillis() - stageSince > ms) || pumpHung) {
             lastError = "stuck-in-" + st;
             restart();
         }
@@ -118,6 +123,7 @@ final class AudioBridge {
                     track = newTrack(c);
                     if (!current()) return;
                     b.connected = true;
+                    b.pumpBeat = System.currentTimeMillis();
                     st("pump");
                     pump(s.getInputStream(), track);
                 } catch (IOException e) {
@@ -152,6 +158,7 @@ final class AudioBridge {
             byte[] buf = new byte[RATE / 50 * 4];   // 20 ms of s16le stereo
             long lastSound = 0;
             while (current()) {
+                b.pumpBeat = System.currentTimeMillis();
                 int n;
                 try {
                     n = in.read(buf);

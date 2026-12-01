@@ -121,6 +121,32 @@ public final class InputRouterService extends AccessibilityService implements Mo
         s.linuxTries = 0;
         s.main.removeCallbacks(s.linuxCheck);
         s.main.postDelayed(s.linuxCheck, 2500);
+        // Show the pointer right away instead of after the first mouse movement: the swipe also
+        // makes Android move a mouse left on the phone to the monitor (recorded: ~3 s otherwise).
+        s.revealTries = 0;
+        s.main.removeCallbacks(s.reveal);
+        s.main.postDelayed(s.reveal, 400);
+    }
+
+    private int revealTries;
+    private final Runnable reveal = new Reveal(this);
+
+    /** Linux in front on the monitor (Termux:X11 needs a moment): reveal the pointer; else retry. */
+    private static final class Reveal implements Runnable {
+        private final InputRouterService s;
+
+        Reveal(InputRouterService s) {
+            this.s = s;
+        }
+
+        @Override
+        public void run() {
+            if (s.linuxOnMonitor()) {
+                s.revealPointer();
+            } else if (++s.revealTries < 15) {
+                s.main.postDelayed(this, 200);   // up to 3 s
+            }
+        }
     }
 
     private static final class LinuxCheck implements Runnable {

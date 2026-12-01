@@ -683,3 +683,20 @@ appeared in the screenshot. App 0.18 now does that as an accessibility gesture (
   too: Android positions it before the accessibility filter consumes the event, hence a "double
   pointer"), and 3 s later, after the reveal swipe on the monitor, Android moved the mouse to the
   monitor and the app let go. A touch on the phone did not move a mouse that was on the monitor.
+
+## 36. Phone speaker silent after app reinstalls; pointer at once; tap-and-drag
+
+- **Silent "Phone speaker":** after reinstalling the app (13:54, and again after it was uninstalled by
+  accident) PulseAudio logged `protocol-simple.c: write(): ... 32` and had no recording stream any
+  more (`pactl list short source-outputs` empty; `/proc/net/tcp` only the listening socket on
+  47812), while the app still said `phoneSpeaker=idle,stage=pump(717s)`: its player thread hung in
+  a blocking call, and the watchdog only watched the setup stages. Now the pump loop beats at least
+  every 0.5 s (its read timeout) and the watchdog restarts a pump silent for 5 s. With a test tone
+  (`pacat --device=phone_speaker`; needs a UTF-8 locale, else "Invalid client name") the app's
+  track played on `AUDIO_DEVICE_OUT_SPEAKER` as usage ALARM at -30 dB (alarm volume 8/15),
+  although `dumpsys audio` listed the ALARM stream's default device as hdmi: the app's
+  `setPreferredDevice(speaker)` wins.
+- **Pointer within a second:** the reveal swipe now runs as soon as Linux is in front on the monitor
+  (`ensureLinux` → `Reveal`, polling every 0.2 s for up to 3 s), not at the first mouse movement.
+- **Touchpad drag:** tap, then touch again within 0.35 s and move = drag (laptop style); the
+  hold-still-then-move drag is gone.
