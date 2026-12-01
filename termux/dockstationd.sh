@@ -54,6 +54,20 @@ show_linux() {   # display; retry until Linux really fills it (a re-plugged moni
     log "Linux is $got on a $want display; asking again"
   done
 }
+# Termux:X11 settings for the screen Linux is on. Monitor: a real keyboard and mouse, so no key
+# bar, touch as a trackpad (x11-prefs.sh). Phone screen: touch is the input, so tap where you mean
+# (no pointer to steer) and the key bar (Esc, Ctrl, Alt, Tab, arrows; its keyboard key opens
+# Android's keyboard, which types into Linux; swipe down hides or shows the bar).
+x11_profile() {   # phone | monitor
+  [[ $1 == "${x11_profile_now:-}" ]] && return 0
+  if [[ $1 == phone ]]; then
+    termux-x11-preference showAdditionalKbd:true additionalKbdVisible:true touchMode:3 > /dev/null 2>&1
+  else
+    termux-x11-preference showAdditionalKbd:false touchMode:1 > /dev/null 2>&1
+  fi || return 0   # Termux:X11 missing or not answering: try again at the next change
+  x11_profile_now=$1
+  log "Termux:X11 set up for the $1"
+}
 ensure_sshd_config() {
   # OpenSSH 9.8+ "PerSourcePenalties" blocks an address for up to 10 minutes after connections
   # that drop before login (timeouts, probes) — it locked out the maintenance computer.
@@ -167,7 +181,7 @@ run() {
   ensure_sshd_config
   [[ -p $FIFO ]] || { rm -f "$FIFO"; mkfifo -m 600 "$FIFO"; }
   exec 3<> "$FIFO"          # read-write: opening never blocks, and writers never see "no reader"
-  local shown="" shown_stream="" missing=0 line undocked_since idle_checked=0
+  local shown="" shown_stream="" missing=0 line undocked_since idle_checked=0 x11_profile_now=""
   undocked_since=$(date +%s)   # until a monitor appears
   while true; do
     ensure_sshd
@@ -181,6 +195,7 @@ run() {
       [[ -f $STATE/stream.display && $(< "$STATE/stream.display") == "$d" ]] && shown_stream=1
       log "monitor connected (display $d${shown_stream:+, TV stream}): starting desktop"
       "$HERE/desktop.sh" start >> "$LOG" 2>&1
+      x11_profile monitor
       show_linux "$d"
       shown=$d
       undocked_since=""
@@ -193,6 +208,7 @@ run() {
       # An unplugged monitor leaves Linux on the phone screen: go home. The TV stream's screen
       # closes Linux with it, and the phone may be in use: leave it alone.
       [[ -n $shown_stream ]] || app home
+      x11_profile phone   # the phone screen is the only one left
       shown=""
       missing=0
       undocked_since=$(date +%s)
@@ -211,6 +227,7 @@ run() {
           else   # no monitor: the phone's own screen ("Linux Desktop" tapped there)
             log "Linux on the phone screen"
             "$HERE/desktop.sh" start >> "$LOG" 2>&1
+            x11_profile phone
             app linux 0
             idle_checked=$(date +%s)   # just used: give it the full idle time
           fi ;;
