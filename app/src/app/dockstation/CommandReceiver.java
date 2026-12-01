@@ -8,7 +8,9 @@ import android.util.Log;
 /**
  * Commands from dockstationd (Termux), sent with
  *   am broadcast -n app.dockstation/.CommandReceiver -a app.dockstation.COMMAND \
- *      --es cmd linux|android|home [--ei display N] [--es token T]
+ *      --es cmd linux|android|home|touchpad [--ei display N] [--es token T]
+ * "touchpad": open the phone's touchpad and keyboard for the monitor, but only when no physical
+ * keyboard or mouse is connected (dockstationd sends it when a monitor is plugged in).
  * The display defaults to the connected external display.
  */
 public final class CommandReceiver extends BroadcastReceiver {
@@ -43,6 +45,9 @@ public final class CommandReceiver extends BroadcastReceiver {
                 break;
             case "home":
                 Screens.phoneHome(c);
+                break;
+            case "touchpad":
+                if (!Screens.hasExternalInput(c)) Screens.openTouchpad(c);
                 break;
             default:
                 Log.w(Screens.TAG, "unknown command " + cmd);

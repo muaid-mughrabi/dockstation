@@ -103,9 +103,13 @@ Listens on 127.0.0.1:47811. First line: "auth <token>" (DOCKSTATION_TOKEN). Then
                        back by itself when this connection ends
   b <button> <1|0>     X button press/release (1 left, 2 middle, 3 right, 4/5 wheel, 6/7 h-wheel, 8/9)
   k <keycode> <1|0>    X keycode press/release (Linux evdev scancode + 8)
+  t <text>             type the text (the rest of the line, UTF-8), any characters and any layout:
+                       a character missing from the keyboard map is put on a free keycode (as
+                       xdotool does), taking the free keycodes in turn, so it keeps its key while
+                       programs catch up and is reused next time. From the app's touchpad keyboard.
 """
-import hmac, os, socketserver, sys, threading
-from Xlib import X, display
+import hmac, os, socketserver, sys, threading, time
+from Xlib import X, XK, display
 from Xlib.ext import xtest
 
 TOKEN = os.environ["DOCKSTATION_TOKEN"]
@@ -127,6 +131,44 @@ def set_hidden(hide):   # XFixes hide/show calls nest; each connection undoes it
         root.xfixes_hide_cursor()
     else:
         root.xfixes_show_cursor()
+
+
+SHIFT = dpy.keysym_to_keycode(XK.string_to_keysym("Shift_L"))
+spare = []   # keycodes without keysyms (found once), used in turn
+
+
+def spare_keycode():
+    if not spare:
+        first = dpy.display.info.min_keycode
+        table = dpy.get_keyboard_mapping(first, dpy.display.info.max_keycode - first + 1)
+        spare.extend(first + i for i, syms in enumerate(table) if not any(syms))
+        spare.extend([] if spare else [255])
+    code = spare.pop(0)
+    spare.append(code)   # the oldest one is reused last
+    return code
+
+
+def type_text(text):
+    for ch in text:
+        o = ord(ch)
+        keysym = o if 0x20 <= o <= 0x7E or 0xA0 <= o <= 0xFF else 0x01000000 | o   # X keysyms
+        code, shift = next(((kc, i == 1) for kc, i in dpy.keysym_to_keycodes(keysym) if i in (0, 1)),
+                           (None, False))
+        remapped = code is None
+        if remapped:
+            code = spare_keycode()
+            dpy.change_keyboard_mapping(code, [(keysym, keysym)])
+            dpy.sync()
+            time.sleep(0.03)   # let programs see the new mapping before the key press
+        if shift:
+            xtest.fake_input(dpy, X.KeyPress, SHIFT)
+        xtest.fake_input(dpy, X.KeyPress, code)
+        xtest.fake_input(dpy, X.KeyRelease, code)
+        if shift:
+            xtest.fake_input(dpy, X.KeyRelease, SHIFT)
+        dpy.sync()
+        if remapped:
+            time.sleep(0.03)   # ... and handle the press before the next remapping
 
 
 class Handler(socketserver.StreamRequestHandler):
@@ -159,6 +201,8 @@ class Handler(socketserver.StreamRequestHandler):
                         xtest.fake_input(dpy, X.ButtonPress if p[2] == "1" else X.ButtonRelease, int(p[1]))
                     elif p[0] == "k":
                         xtest.fake_input(dpy, X.KeyPress if p[2] == "1" else X.KeyRelease, int(p[1]))
+                    elif p[0] == "t":
+                        type_text(raw.decode(errors="replace")[2:].rstrip("\n"))
                     dpy.flush()
             except (IndexError, ValueError) as e:
                 print("bad event", raw, e, file=sys.stderr)

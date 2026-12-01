@@ -39,6 +39,28 @@ final class Screens {
         return -1;
     }
 
+    /** A physical keyboard (with letters), mouse or touchpad is connected (USB or Bluetooth). */
+    static boolean hasExternalInput(Context c) {
+        android.hardware.input.InputManager im =
+                (android.hardware.input.InputManager) c.getSystemService(Context.INPUT_SERVICE);
+        for (int id : im.getInputDeviceIds()) {
+            android.view.InputDevice d = im.getInputDevice(id);
+            if (d == null || !d.isExternal()) continue;
+            if (d.supportsSource(android.view.InputDevice.SOURCE_MOUSE)
+                    || d.supportsSource(android.view.InputDevice.SOURCE_TOUCHPAD)
+                    || d.getKeyboardType() == android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The phone as touchpad and keyboard for the monitor (TouchpadActivity), on the phone screen. */
+    static void openTouchpad(Context c) {
+        Intent i = new Intent(c, TouchpadActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        start(c, i, Display.DEFAULT_DISPLAY, false);
+    }
+
     /** Show the Linux desktop (Termux:X11) full screen on the display. */
     static void showLinux(Context c, int displayId) {
         Intent i = new Intent(Intent.ACTION_MAIN).setComponent(TERMUX_X11)

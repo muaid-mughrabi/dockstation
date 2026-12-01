@@ -197,6 +197,8 @@ run() {
       "$HERE/desktop.sh" start >> "$LOG" 2>&1
       x11_profile monitor
       show_linux "$d"
+      # No keyboard or mouse plugged in: the app opens the phone as touchpad and keyboard.
+      [[ -n $shown_stream ]] || app touchpad
       shown=$d
       undocked_since=""
     elif [[ -z $d && -n $shown ]] && (( ++missing >= 2 )); then

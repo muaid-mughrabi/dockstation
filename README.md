@@ -25,6 +25,7 @@ and the file manager — overlapping, resizable windows.*
 |---|---|
 | Use the desktop | Plug the phone into the monitor. The Linux desktop starts and appears full screen (a few seconds). |
 | Use the phone at the same time | Just use it. Touch and the on-screen keyboard work on the phone; the external keyboard keeps typing into Linux and the mouse stays on the monitor. Clicking on the monitor makes it the active screen again. |
+| Use the monitor without a keyboard or mouse | The phone becomes touchpad and keyboard: it opens by itself when you plug in a monitor with no keyboard or mouse connected, or tap **Touchpad**. One finger moves the pointer, tap = click, two fingers scroll (two-finger tap = right click), hold still then move = drag. **⌨** opens Android's keyboard, which types into Linux (any language); Esc, Tab, Ctrl, Alt, Super, Home/End and arrows are on the key rows (Ctrl/Alt/Super stay held for the next key or click). |
 | Use the external keyboard for the phone instead | Swipe down on the phone → switch off the **Monitor input** quick-settings tile. Switch it on again to return to normal. |
 | Switch the monitor to Android | Click the **Android** (phone) button at the end of the dock, or press **Ctrl+Alt+A**. Linux keeps running. Android apps open full screen there. |
 | Switch back to Linux | On Android's monitor desktop, open the app drawer (round button) → **Linux Desktop**. |

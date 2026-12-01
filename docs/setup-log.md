@@ -610,3 +610,25 @@ before Blender opens a window (also "expected absolute path: --shm-helper"). `de
 installs Blender and `/usr/local/bin/blender`, which starts it through `turnip`; the desktop's PATH
 has `/usr/local/bin` before `/usr/bin`. The official Android tablet demo (Blender 5.3.0-alpha) crashed
 at start on this phone (`docs/benchmarks.md`).
+
+## 32. No physical keyboard: the phone screen and the phone as touchpad
+
+Two gaps: on the phone screen Termux:X11's own keyboard was hard to reach (the Back button, hidden in
+full screen) and its key bar was switched off for the monitor; on the monitor without a keyboard or
+mouse nothing could type or click at all.
+- **Settings follow the screen** (dockstationd `x11_profile`): phone = `showAdditionalKbd:true`,
+  `touchMode:3` (direct touch); monitor = no key bar, `touchMode:1` (trackpad). Valid touchMode values
+  from the APK's resources (`aapt2 dump resources`): 1 Trackpad, 2 Simulated touchscreen, 3 Direct
+  touch. Switched when Linux opens on the phone, when the monitor goes away, and when one connects.
+- **Touchpad** (app 0.18, `TouchpadActivity`): pointer, clicks, scrolling and keys over the existing
+  dockstation-input connection; Android's keyboard through an `InputConnection` with no suggestions
+  (so characters arrive one by one; composing text is still handled by diffing). dockstationd sends
+  `touchpad` on a monitor connection; the app opens it only without an external keyboard/mouse.
+- **Typing any character:** dockstation-input got `t <text>`. Characters missing from the keyboard
+  map are put on free keycodes, taken in turn (one shared spare keycode made every character of a fast
+  burst come out as the last one). A GTK entry (`zenity --entry`) got
+  "Hello Wörld äöüß é ñ مرحبا 👍 end" exactly, in a burst and at phone-keyboard pace.
+- Test pitfalls (not bugs): `in-session.sh` ends what it started when it returns (Mousepad
+  "vanished"); xfwm4's focus-stealing prevention makes `xdotool windowactivate --sync` wait forever;
+  python-xlib's and xev's (C locale) own keymap/strings showed wrong characters for remapped keys;
+  restarting dockstationd does not restart dockstation-input (kill it; `desktop.sh start` restarts it).
