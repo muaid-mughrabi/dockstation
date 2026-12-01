@@ -30,6 +30,9 @@ final class MouseRouter {
         boolean linuxOnMonitor();
 
         int monitorDisplay();
+
+        /** Make Termux:X11 on the monitor draw its pointer (it does so only after input of its own). */
+        void revealPointer();
     }
 
     private static final float SPEED = 1.0f;   // Android reports raw device counts
@@ -92,6 +95,7 @@ final class MouseRouter {
         taking = true;
         takes++;
         restX = restY = 0;
+        host.revealPointer();
         Log.i(Screens.TAG, "mouse was on the phone: driving Linux's pointer directly");
     }
 

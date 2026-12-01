@@ -639,8 +639,8 @@ mouse nothing could type or click at all.
   Now only `LinuxActivity` ("Dockstation") is one: tap = Linux on the monitor + touchpad on the phone
   (monitor connected) or Linux on the phone; long-press = static shortcuts (`res/xml/shortcuts.xml`:
   Linux files, Linux desktop via action `app.dockstation.DESKTOP`, Touchpad).
-- **Pointer or touch on the phone screen:** the key bar's 👆 key is a Termux:X11 macro key
-  (`{macro: 'CTRL ALT m', display: '👆', popup: 'PREFERENCES'}`), XFCE runs `dockstation touchmode`
+- **Pointer or touch on the phone screen:** the key bar's TOUCH key (first an emoji, which the user did not like) is a Termux:X11 macro key
+  (`{macro: 'CTRL ALT m', display: 'TOUCH', popup: 'PREFERENCES'}`), XFCE runs `dockstation touchmode`
   on Ctrl+Alt+M, dockstationd flips `touchMode` 3 ⇄ 1 and remembers it in `~/.dockstation/phone-touch`.
 - **termux-x11-preference cuts values at every ":"**: `extra_keys_config:[[...{key: ...` was stored
   as `[['ESC','/',{key` (a broken key bar), and one call hung for 10 minutes. The broadcast it uses
@@ -668,3 +668,13 @@ recovered at the next start, on top of a cold start of the whole desktop.
 parts), waits up to 15 s, then ends the session. A throwaway Brave closed that way in 1 s and recorded
 `"exit_type":"SessionEnded"` (opens normally). Pausing the desktop (SIGSTOP) instead was considered
 and not taken.
+
+## 35. No pointer on the monitor after using Linux on the phone
+
+Linux was on the phone (touch), then a monitor with a mouse was plugged in: Android kept the mouse on
+the phone, the app took it (`mouse=taken`) and moved Linux's pointer, but the monitor showed no
+pointer at all, so there was no usable input. Termux:X11 draws its pointer in its own small surface
+and only after it received input itself; a taken mouse never gives it any. Shown by experiment: one
+`input touchscreen -d <monitor> swipe` on its view (trackpad mode: moves, no click) and the pointer
+appeared in the screenshot. App 0.18 now does that as an accessibility gesture (out and back, 80 px,
+`canPerformGestures`) whenever it takes the mouse (`InputRouterService.revealPointer`).

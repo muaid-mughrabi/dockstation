@@ -236,7 +236,7 @@ cat > /usr/local/bin/dockstation-session-setup <<'SH'
 q() { xfconf-query "$@"; }
 q -c xfce4-keyboard-shortcuts -p '/commands/custom/<Primary><Alt>a' -n -t string -s 'dockstation android'
 q -c xfce4-keyboard-shortcuts -p '/commands/custom/<Primary><Alt>p' -n -t string -s 'dockstation-play-tab'
-# Ctrl+Alt+M: pointer <-> direct touch for Linux on the phone screen (the key bar's 👆 key sends it)
+# Ctrl+Alt+M: pointer <-> direct touch for Linux on the phone screen (the key bar's TOUCH key sends it)
 q -c xfce4-keyboard-shortcuts -p '/commands/custom/<Primary><Alt>m' -n -t string -s 'dockstation touchmode'
 
 PANEL_DIR="$HOME/.config/xfce4/panel"

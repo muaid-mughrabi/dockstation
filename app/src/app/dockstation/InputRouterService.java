@@ -74,6 +74,32 @@ public final class InputRouterService extends AccessibilityService implements Mo
     public int monitorDisplay() {
         return Screens.externalDisplay(this);
     }
+
+    /**
+     * Termux:X11 draws its pointer only after it got input itself. With the mouse taken (it is on
+     * the phone, MouseRouter moves Linux's pointer through dockstation-input) it gets none, so the
+     * monitor showed no pointer at all. One small swipe out and back on its view (trackpad mode
+     * on the monitor: moves the pointer, no click) makes it show the pointer where it is.
+     */
+    @Override
+    public void revealPointer() {
+        int d = monitorDisplay();
+        Display display = getSystemService(DisplayManager.class).getDisplay(d);
+        if (display == null) return;
+        android.util.DisplayMetrics m = new android.util.DisplayMetrics();
+        display.getRealMetrics(m);
+        float x = m.widthPixels / 2f, y = m.heightPixels / 2f;
+        android.graphics.Path path = new android.graphics.Path();
+        path.moveTo(x, y);
+        path.lineTo(x + 80, y);
+        path.lineTo(x, y);
+        android.accessibilityservice.GestureDescription g = new android.accessibilityservice.GestureDescription.Builder()
+                .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 300))
+                .setDisplayId(d)
+                .build();
+        boolean sent = dispatchGesture(g, null, null);
+        Log.i(Screens.TAG, "reveal pointer on display " + d + ": " + sent);
+    }
     private int mouseFixes;   // for "status"
     private final Runnable mouseFix = new MouseFix(this);
 
