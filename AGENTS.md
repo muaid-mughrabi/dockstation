@@ -196,9 +196,17 @@ debian/cast/build.sh --install
 
 ## Updating
 
-`git pull`, then `android/termux.sh push`; re-run `android/install-app.sh` for a new app release, and
-`install-desktop.sh <user>` if `debian/` changed (safe to re-run). Restart the helper:
-`android/termux.sh '~/dockstation/dockstationd.sh stop; ~/dockstation/dockstationd.sh ensure'`.
+Phones with app 0.20 or newer update themselves: long-press **Dockstation** → **Update to …**
+(shown only while a newer release exists; `termux/update.py`, README "Updates"). From the computer:
+`android/termux.sh '~/dockstation/update.py apply'` (log `~/.dockstation/update.log`).
+
+By hand (older phones, or unreleased changes): `git pull`, then `android/termux.sh push`; re-run
+`android/install-app.sh` for a new app release, and `install-desktop.sh <user>` if `debian/` changed
+(safe to re-run). Restart the helper: `android/termux.sh '~/dockstation/dockstationd.sh restart'`.
+
+Publishing a release (maintainers): raise `versionCode`/`versionName` in `app/AndroidManifest.xml`,
+commit and push, then `android/release.sh` (the bundle, the app built on the phone with the
+release key, and the cast sender; `--dry-run` builds without publishing).
 
 ## Undo
 

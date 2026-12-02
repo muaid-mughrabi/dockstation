@@ -1,0 +1,12 @@
+libavcodec61
+libavformat61
+libavdevice61
+libavutil59
+libswresample5
+libswscale8
+libvpx9
+libopus0
+libxcb1
+libxcb-shm0
+libxcb-xfixes0
+libyuv0

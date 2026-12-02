@@ -22,6 +22,7 @@ VOLUME=dockstation-cast
 OUT=out
 mkdir -p "$OUT"
 docker volume create "$VOLUME" > /dev/null
+source_stamp() { { echo "$OPENSCREEN"; cat openscreen-live.patch; } | shasum -a 256 | cut -d' ' -f1; }
 
 echo "== Debian 13 arm64 sysroot"
 docker run --rm --platform linux/arm64 -v "$VOLUME":/work debian:trixie bash -euc '
@@ -65,11 +66,14 @@ docker run --rm --platform linux/amd64 -v "$VOLUME":/work -v "$PWD":/src debian:
   autoninja -C out/arm64 cast_sender | tail -1
   cp out/arm64/cast_sender /src/'"$OUT"'/dockstation-cast-sender
   file /src/'"$OUT"'/dockstation-cast-sender | cut -d, -f1-2'
+# What it was built from (android/release.sh refuses a sender older than the patch).
+source_stamp > "$OUT/dockstation-cast-sender.source"
 
 if [[ ${1:-} == --install ]]; then
   echo "== installing into the phone's Debian"
   ../../android/termux.sh 'R=$PREFIX/var/lib/proot-distro/containers/debian/rootfs; [ -d $R ] || R=$PREFIX/var/lib/proot-distro/installed-rootfs/debian; cat > $R/usr/local/bin/dockstation-cast-sender && chmod 755 $R/usr/local/bin/dockstation-cast-sender && echo installed' \
     < "$OUT/dockstation-cast-sender"
-  # Its libraries (Debian 13): FFmpeg (screen and sound capture, scaling), libvpx, Opus.
-  ../../android/termux.sh 'proot-distro login --isolated --shared-tmp debian -- env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libavcodec61 libavformat61 libavdevice61 libavutil59 libswresample5 libswscale8 libvpx9 libopus0 libxcb1 libxcb-shm0 libxcb-xfixes0 libyuv0 < /dev/null > /dev/null && echo "libraries ok"'
+  # Its libraries (Debian 13, libs.txt): FFmpeg (screen and sound capture, scaling), libvpx,
+  # Opus, XCB, libyuv. (The updater, termux/update.py, installs the same list.)
+  ../../android/termux.sh "proot-distro login --isolated --shared-tmp debian -- env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $(tr '\n' ' ' < libs.txt) < /dev/null > /dev/null && echo 'libraries ok'"
 fi

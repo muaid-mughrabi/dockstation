@@ -866,3 +866,31 @@ as an extra that nothing depends on.
   receiver answers within 14 ms, 9 of 1046 packets resent, no late frames.
 - cast.sh filters the per-packet lines (kickstarts, resends, drops, in-flight checks) out of
   cast.log.
+
+## 45. Updates without reinstalling
+
+- Dockstation is spread over: Termux scripts (`~/dockstation`), Linux's setup (Debian, from
+  `install-desktop.sh`), Cast to TV's sender (`/usr/local/bin` in Debian), the app, and the TV app.
+  Until now each needed the computer (`push`, `install-app.sh`, `build.sh --install`).
+- A release now carries three files: `dockstation-<v>.tar.gz` (what `push` copies,
+  `android/lib.sh dock_stage`, with `VERSION`), `dockstation-<v>.apk`, `dockstation-cast-sender`
+  (`android/release.sh`; it refuses a sender older than `openscreen-live.patch`,
+  `out/dockstation-cast-sender.source`). The phone checks each against GitHub's SHA-256.
+- The user found an "update available" notification invasive: the only sign is a dynamic shortcut
+  **Update to <v>** in the icon's long-press menu, set by `update.py check` (dockstationd, about
+  once a day) through CommandReceiver (`update`, only with the app's token). This launcher
+  (RedMagic) shows four entries: the update entry takes Cast to TV's place meanwhile
+  (`maxShortcutsPerActivity` is 15; the launcher shows four).
+- `update.py apply`: downloads and checks everything first; swaps `~/dockstation` (old one kept as
+  `~/dockstation.old`, rename so running scripts keep their files); `dockstationd.sh restart` (only
+  dockstationd and request.py; the shown monitor is handed over in `~/.dockstation/restart-shown`
+  so Linux is not shown again over Android); back to the old scripts if the new dockstationd or its
+  request listener does not run within 20 s; Cast sender and its libraries (`cast-libs.txt`) only
+  if changed and installed; `install-desktop.sh` only if it or the Debian scripts changed.
+- The app: Termux cannot install apps, so `update.py` sends `install` (URL, SHA-256, version); the
+  app downloads it itself (only from this repo's release downloads), checks the hash, that it is
+  app.dockstation and newer, and hands it to `PackageInstaller`; Android asks "Update this app?"
+  (REQUEST_INSTALL_PACKAGES, allowed by `install-app.sh` with `appops`). The non-exported
+  InstallStatusReceiver opens that question (the app may open screens from the background:
+  "Display over other apps"). After the update `MY_PACKAGE_REPLACED` puts the accessibility
+  service back.

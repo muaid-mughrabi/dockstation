@@ -31,3 +31,24 @@ dock_ssh_target() {
   DOCK_SCP_OPTS=(-q -i "$DOCK_KEY" -P "$DOCK_SSH_PORT" -o StrictHostKeyChecking=accept-new
                  -o "ControlPath=$HOME/.ssh/cm-dockstation-%C")
 }
+
+# The version of everything (app, scripts, Linux setup): the app's versionName.
+dock_version() {
+  sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$DOCK_HERE/../app/AndroidManifest.xml" | head -1
+}
+
+# Puts what goes to ~/dockstation in Termux into <dir>/dockstation: the same for "termux.sh push"
+# and for a release bundle (update.py installs that one on the phone).
+dock_stage() {   # dir
+  local d="$1/dockstation" root="$DOCK_HERE/.."
+  mkdir -p "$d/apps"
+  cp "$root"/termux/*.sh "$root"/termux/*.py "$root"/debian/tools/*.py "$d/"
+  cp "$root/debian/provision.sh" "$d/debian-provision.sh"
+  cp "$root/debian/dockstation-linux.sh" "$d/debian-dockstation-linux.sh"
+  cp "$root/debian/gpu-turnip.sh" "$d/debian-gpu-turnip.sh"
+  cp "$root/debian/cast/libs.txt" "$d/cast-libs.txt"
+  cp "$root"/debian/apps/*.sh "$d/apps/"
+  (cd "$root" && COPYFILE_DISABLE=1 tar --exclude build -cf - app tv) | (cd "$d" && tar -xf -)
+  dock_version > "$d/VERSION"
+  chmod +x "$d"/*.sh "$d"/*.py "$d/app/build.sh"
+}

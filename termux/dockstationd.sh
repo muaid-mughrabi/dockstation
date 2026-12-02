@@ -13,8 +13,12 @@
 #       play <url> <seconds>: the video in mpv on X, with the phone's hardware decoder
 #       touchmode: Linux on the phone screen: touch <-> pointer
 #       cast: start or stop casting Linux to a Chromecast
+#       update: install the newest Dockstation release (update.py apply; the icon's long-press menu
+#       shows "Update to <version>" while there is one: update.py check, about once a day)
 #
 #   dockstationd.sh ensure    start in the background unless already running (used by ~/.bashrc)
+#   dockstationd.sh restart   a new dockstationd (after an update), keeping the desktop, a cast,
+#                             the monitor and the services as they are
 #   dockstationd.sh stop | status | run
 #
 # Showing things on the monitor is done by the Dockstation app (app/), because Android only lets
@@ -268,6 +272,21 @@ ensure_requests() {   # request.py: the Dockstation app's way to ask (e.g. "star
   setsid nohup python3 "$HERE/request.py" >> "$STATE/request.log" 2>&1 < /dev/null &
   echo $! > "$pidfile"
 }
+# Updates: whether there is a newer release, about once a day (after a successful check; at most
+# hourly attempts while offline). Only the app's long-press menu shows it (update.py check).
+update_check() {
+  local now checked
+  [[ -e $STATE/no-update-check ]] && return 0
+  now=$(date +%s)
+  checked=$(stat -c %Y "$STATE/update-checked" 2>/dev/null || echo 0)
+  (( now - checked >= 86400 && now - update_tried >= 3600 && now - started_at >= 120 )) || return 0
+  update_tried=$now
+  setsid nohup python3 "$HERE/update.py" check >> "$STATE/update.log" 2>&1 < /dev/null &
+}
+start_update() {
+  log "update requested"
+  setsid nohup python3 "$HERE/update.py" apply >> "$STATE/update.log" 2>&1 < /dev/null &
+}
 ensure_stream() {   # the TV stream relay (stream.py); serves only TVs that know the stream key
   local pidfile="$STATE/stream.pid"
   [[ -f $pidfile ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null && return
@@ -284,10 +303,20 @@ run() {
   [[ -p $FIFO ]] || { rm -f "$FIFO"; mkfifo -m 600 "$FIFO"; }
   exec 3<> "$FIFO"          # read-write: opening never blocks, and writers never see "no reader"
   local shown="" shown_stream="" missing=0 line undocked_since idle_checked=0 x11_profile_now="" revealed_at=0
-  local casting=""
+  local casting="" update_tried=0 started_at
+  started_at=$(date +%s)
   undocked_since=$(date +%s)   # until a monitor appears
   if "$HERE/cast.sh" status; then casting=1; x11_profile cast   # casting went on while restarted
   elif [[ -z $(external_display) ]]; then x11_profile phone; fi
+  # Restarted ("restart", after an update) while Linux was on a monitor: keep it as it is (the
+  # person may be on Android there) instead of showing Linux and the touchpad again.
+  if [[ -f $STATE/restart-shown ]]; then
+    read -r shown shown_stream < "$STATE/restart-shown"; rm -f "$STATE/restart-shown"
+    shown_stream=${shown_stream//-/}
+    if [[ -n $shown && $(external_display) == "$shown" ]]; then
+      x11_profile_now=monitor; undocked_since=""; log "still on the monitor (display $shown)"
+    else shown=""; shown_stream=""; fi
+  fi
   while true; do
     ensure_sshd
     ensure_stream
@@ -307,6 +336,7 @@ run() {
       # No keyboard or mouse plugged in: the app opens the phone as touchpad and keyboard.
       [[ -n $shown_stream ]] || app touchpad
       shown=$d
+      echo "$shown ${shown_stream:--}" > "$STATE/shown"
       undocked_since=""
     elif [[ -z $d && -n $shown ]] && (( ++missing >= 2 )); then
       # Gone for two polls: some USB-C hubs drop the video link for a moment and come back
@@ -319,6 +349,7 @@ run() {
       [[ -n $shown_stream ]] || app home
       x11_profile phone   # the phone screen is the only one left
       shown=""
+      rm -f "$STATE/shown"
       missing=0
       undocked_since=$(date +%s)
     fi
@@ -328,6 +359,7 @@ run() {
     fi
     update_wake_lock "$([[ -n $shown || -n $casting ]] && echo 1)"
     [[ -n $casting ]] || desktop_idle_check "$undocked_since"
+    update_check
     if read -r -t "$POLL_SECONDS" -u 3 line; then
       case $line in
         android)
@@ -347,6 +379,7 @@ run() {
         check) ;;   # stream.py: a TV connected or left, look at the displays now
         touchmode) toggle_touch_mode ;;
         cast) toggle_cast ;;
+        update) start_update ;;
         reveal) [[ -n $shown && -z $shown_stream ]] && reveal_pointer "$shown" ;;   # the app took the mouse
         play\ *) read -r _ url start <<< "$line"; play_video "$url" "$start" ;;
         *) log "ignored command: $line" ;;
@@ -360,7 +393,16 @@ case "${1:-status}" in
     running && exit 0
     setsid nohup "$0" run > /dev/null 2>&1 < /dev/null &
     ;;
-  run) running && { echo "already running" >&2; exit 1; }; run ;;
+  run) running && { echo "already running" >&2; exit 1; }; rm -f "$STATE/shown"; run ;;
+  restart)
+    # Only dockstationd and the app's request listener (both may have changed); it picks up the
+    # monitor it was showing (~/.dockstation/shown) and a running cast.
+    [[ -f $STATE/shown ]] && mv -f "$STATE/shown" "$STATE/restart-shown"
+    running && kill "$(cat "$PIDFILE")"; rm -f "$PIDFILE"
+    [[ -f $STATE/request.pid ]] && kill "$(cat "$STATE/request.pid")" 2>/dev/null; rm -f "$STATE/request.pid"
+    sleep 1
+    setsid nohup "$0" run > /dev/null 2>&1 < /dev/null &
+    echo "dockstationd restarted" ;;
   stop)
     running && kill "$(cat "$PIDFILE")"; rm -f "$PIDFILE"
     [[ -f $STATE/stream.pid ]] && kill "$(cat "$STATE/stream.pid")" 2>/dev/null; rm -f "$STATE/stream.pid"
@@ -371,5 +413,5 @@ case "${1:-status}" in
   status)
     if running; then echo "running (pid $(cat "$PIDFILE"))"; else echo "stopped"; fi
     tail -3 "$LOG" 2>/dev/null ;;
-  *) echo "usage: $0 ensure|run|stop|status" >&2; exit 2 ;;
+  *) echo "usage: $0 ensure|restart|run|stop|status" >&2; exit 2 ;;
 esac

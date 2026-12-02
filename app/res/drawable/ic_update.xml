@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An arrow down onto a tray. Colours as the launcher icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="#1F3A5F" android:pathData="M4,4h40a4,4 0,0 1,4 4v40h-48v-40a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#7FB3E6" android:pathData="M21,10h6v14h7l-10,11l-10,-11h7z" />
+    <path android:fillColor="#E8F0F8" android:pathData="M10,32h3v4h22v-4h3v7h-28z" />
+</vector>

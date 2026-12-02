@@ -3,10 +3,7 @@ package app.dockstation;
 import android.app.Activity;
 import android.content.Context;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.Display;
-import android.widget.Toast;
 
 /**
  * The Dockstation icon (the app's only one).
@@ -18,7 +15,8 @@ import android.widget.Toast;
  * Long-press shortcuts (res/xml/shortcuts.xml): Linux files, Linux desktop (ACTION_DESKTOP: on the
  * monitor if one is connected, else on the phone; no touchpad), Touchpad, Cast to TV (ACTION_CAST:
  * dockstationd starts or stops casting Linux to a Chromecast, termux/cast.sh, and shows Linux on
- * the phone as its touch screen).
+ * the phone as its touch screen). "Update to X" (Updates.ACTION_UPDATE; only while there is an
+ * update): dockstationd installs it (termux/update.py), and Android then asks to update the app.
  */
 public final class LinuxActivity extends Activity {
     static final String ACTION_DESKTOP = "app.dockstation.DESKTOP";
@@ -28,7 +26,12 @@ public final class LinuxActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (ACTION_CAST.equals(getIntent().getAction())) {
-            Requests.send(this, "cast", new CastToast(getApplicationContext()));
+            Requests.send(this, "cast", new ReplyToast(getApplicationContext(), "Looking for the TV…", "Casting stopped"));
+            finish();
+            return;
+        }
+        if (Updates.ACTION_UPDATE.equals(getIntent().getAction())) {
+            Requests.send(this, "update", new ReplyToast(getApplicationContext(), "Updating Dockstation…", null));
             finish();
             return;
         }
@@ -48,40 +51,28 @@ public final class LinuxActivity extends Activity {
         finish();
     }
 
-    /** What dockstationd answered to "cast" (see termux/request.py), as a short message. */
-    private static final class CastToast implements Requests.Reply {
+    /** What dockstationd answered (see termux/request.py), as a short message: "ok" / "ok start"
+     *  -> onStart, "ok stop" -> onStop. */
+    private static final class ReplyToast implements Requests.Reply {
         private final Context context;
+        private final String onStart;
+        private final String onStop;
 
-        CastToast(Context context) {
+        ReplyToast(Context context, String onStart, String onStop) {
             this.context = context;
+            this.onStart = onStart;
+            this.onStop = onStop;
         }
 
         @Override
         public void onReply(String reply) {
-            final String text;
-            if ("ok start".equals(reply)) {
-                text = "Looking for the TV…";
-            } else if ("ok stop".equals(reply)) {
-                text = "Casting stopped";
-            } else {
-                text = "Dockstation is not running in Termux";
+            String text = "Dockstation is not running in Termux";
+            if ("ok stop".equals(reply) && onStop != null) {
+                text = onStop;
+            } else if (reply != null && reply.startsWith("ok")) {
+                text = onStart;
             }
-            new Handler(Looper.getMainLooper()).post(new Show(context, text));
-        }
-    }
-
-    private static final class Show implements Runnable {
-        private final Context context;
-        private final String text;
-
-        Show(Context context, String text) {
-            this.context = context;
-            this.text = text;
-        }
-
-        @Override
-        public void run() {
-            Toast.makeText(context, text, Toast.LENGTH_LONG).show();
+            Updates.toast(context, text);
         }
     }
 }

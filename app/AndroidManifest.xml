@@ -3,13 +3,16 @@
      (open an activity on a chosen display), on request of dockstationd in Termux. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.dockstation"
-    android:versionCode="19"
-    android:versionName="0.19">
+    android:versionCode="20"
+    android:versionName="0.20">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Only for local connections (127.0.0.1): dockstation-input, Linux's phone-speaker audio, and
-         requests to dockstationd (termux/request.py). -->
+    <!-- Local connections (127.0.0.1): dockstation-input, Linux's phone-speaker audio, and
+         requests to dockstationd (termux/request.py); and an app update from this project's GitHub
+         releases (Updates). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- App updates (Updates): Android still asks "Update this app?" each time. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- "Display over other apps": lets the app open screens from the background
          (when the monitor is plugged in), which Android otherwise blocks. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -116,13 +119,20 @@
             </intent-filter>
         </service>
 
-        <!-- At boot, open Termux once so dockstationd (and sshd) start. -->
+        <!-- At boot, open Termux once so dockstationd (and sshd) start; after an app update, put the
+             accessibility service back (Android may drop it). -->
         <receiver
             android:name=".BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Android's installer reporting on an app update (Updates). -->
+        <receiver
+            android:name=".InstallStatusReceiver"
+            android:exported="false" />
     </application>
 </manifest>
