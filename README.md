@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/dockstation_banner.png" alt="Dockstation: your Android phone is a full Linux PC, on any screen or none. No root, no VM; Debian + XFCE; runs on the GPU; cast to TV; phone as touchpad; always-on" width="100%">
+</p>
+
 # Dockstation
 
 Turn your phone into a pocket PC: plug it into a monitor over USB-C and get a real Linux
