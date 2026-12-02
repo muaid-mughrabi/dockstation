@@ -11,6 +11,8 @@ needed. Inspired by Samsung DeX.
 **Write-up:** [Is That an Agent in Your Pocket?](https://muaid-mughrabi.github.io/blog/2026/agent-in-my-pocket/)
 — how this was built with Claude Code, and what the phone can do now.
 
+https://github.com/user-attachments/assets/511a572c-5bd8-4508-854a-9cafc79af83a
+
 > **AI agents:** if you were asked to install or set up Dockstation on a phone, follow
 > [`AGENTS.md`](AGENTS.md) step by step — it lists what to ask the person first, the exact
 > commands with a check after each, and known problems. Don't improvise the setup.
