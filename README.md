@@ -4,6 +4,9 @@ Turn your phone into a pocket PC: plug it into a monitor over USB-C and get a re
 desktop with overlapping, resizable windows, while the phone itself stays a normal phone. No root
 needed. Inspired by Samsung DeX.
 
+**Write-up:** [Is That an Agent in Your Pocket?](https://muaid-mughrabi.github.io/blog/2026/agent-in-my-pocket/)
+— how this was built with Claude Code, and what the phone can do now.
+
 > **AI agents:** if you were asked to install or set up Dockstation on a phone, follow
 > [`AGENTS.md`](AGENTS.md) step by step — it lists what to ask the person first, the exact
 > commands with a check after each, and known problems. Don't improvise the setup.

@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use or mention Dockstation, please cite the write-up below."
+title: Dockstation
+type: software
+authors:
+  - family-names: Mughrabi
+    given-names: Muaid
+    orcid: "https://orcid.org/0009-0009-7118-4541"
+    affiliation: Technische Universität Berlin
+repository-code: "https://github.com/muaid-mughrabi/dockstation"
+url: "https://muaid-mughrabi.github.io/blog/2026/agent-in-my-pocket/"
+license: PolyForm-Noncommercial-1.0.0
+keywords:
+  - Android
+  - Linux
+  - Termux
+  - proot
+  - Claude Code
+preferred-citation:
+  type: blog
+  title: "Is That an Agent in Your Pocket?"
+  authors:
+    - family-names: Mughrabi
+      given-names: Muaid
+      orcid: "https://orcid.org/0009-0009-7118-4541"
+  year: 2026
+  date-published: "2026-12-02"
+  doi: 10.5281/zenodo.24761583
+  url: "https://muaid-mughrabi.github.io/blog/2026/agent-in-my-pocket/"
