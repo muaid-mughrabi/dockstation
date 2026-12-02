@@ -12,7 +12,7 @@ import android.util.Log;
  * "touchpad": open the phone's touchpad and keyboard for the monitor, but only when no physical
  * keyboard or mouse is connected (dockstationd sends it when a monitor is plugged in).
  * From termux/update.py, only with the token the app already has:
- *   update --es version V    "Update to V" in the long-press menu (empty: remove it)
+ *   update --es version V    "Update to V" on the Touchpad screen (empty: none)
  *   message --es text T      a short message (Toast)
  *   install --es url U --es sha256 H --es version V    the new app (Updates.install)
  * The display defaults to the connected external display.

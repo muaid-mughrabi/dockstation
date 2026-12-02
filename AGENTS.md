@@ -196,8 +196,9 @@ debian/cast/build.sh --install
 
 ## Updating
 
-Phones with app 0.20 or newer update themselves: long-press **Dockstation** → **Update to …**
-(shown only while a newer release exists; `termux/update.py`, README "Updates"). From the computer:
+Phones with app 0.20 or newer update themselves: long-press **Dockstation** → **Touchpad** →
+**Update Dockstation to …** at the top (shown only while a newer release exists;
+`termux/update.py`, README "Updates"). From the computer:
 `android/termux.sh '~/dockstation/update.py apply'` (log `~/.dockstation/update.log`).
 
 By hand (older phones, or unreleased changes): `git pull`, then `android/termux.sh push`; re-run

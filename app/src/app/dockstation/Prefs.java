@@ -8,6 +8,7 @@ final class Prefs {
     private static final String FILE = "dockstation";
     private static final String MONITOR_INPUT = "monitor_input";
     private static final String TOKEN = "input_token";
+    private static final String UPDATE = "update_version";
 
     private Prefs() {}
 
@@ -31,6 +32,15 @@ final class Prefs {
 
     static void setToken(Context c, String token) {
         p(c).edit().putString(TOKEN, token).apply();
+    }
+
+    /** The newer release waiting to be installed (termux/update.py); null if none. */
+    static String updateVersion(Context c) {
+        return p(c).getString(UPDATE, null);
+    }
+
+    static void setUpdateVersion(Context c, String version) {
+        p(c).edit().putString(UPDATE, version).apply();
     }
 
 }

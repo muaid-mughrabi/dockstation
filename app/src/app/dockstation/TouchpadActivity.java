@@ -18,6 +18,7 @@ import java.util.Map;
  * physical keyboard or mouse is connected (dockstationd also opens it then; see "touchpad" in
  * CommandReceiver). Everything goes to dockstation-input in Linux, like the external keyboard.
  * Ctrl, Alt and Super stay held until the next key, click or character (tap again to let go).
+ * While a newer Dockstation release exists, an "Update to X" bar at the top installs it (Updates).
  */
 public final class TouchpadActivity extends Activity {
     // X keycodes = Linux evdev codes + 8
@@ -30,6 +31,7 @@ public final class TouchpadActivity extends Activity {
     private KeyCatcher catcher;
     private final Map<Integer, Button> modifiers = new HashMap<>();
     private final Map<Integer, Boolean> held = new HashMap<>();
+    private Button update;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -40,6 +42,16 @@ public final class TouchpadActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(0xFF121722);
+        update = new Button(this);
+        update.setAllCaps(false);
+        update.setTextColor(Color.WHITE);
+        update.setTextSize(15);
+        update.setBackgroundColor(HELD_COLOR);
+        update.setOnClickListener(new UpdateListener(this));
+        update.setVisibility(View.GONE);
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-1, dp(48));
+        ulp.setMargins(dp(2), dp(2), dp(2), dp(2));
+        root.addView(update, ulp);
         root.addView(new TouchpadView(this), new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout row1 = row(), row2 = row();
@@ -61,6 +73,24 @@ public final class TouchpadActivity extends Activity {
         catcher = new KeyCatcher(this);
         root.addView(catcher, new LinearLayout.LayoutParams(1, 1));
         setContentView(root);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        showUpdate();
+    }
+
+    /** The update bar, only while there is an update. */
+    void showUpdate() {
+        String v = Updates.available(this);
+        update.setText(v != null ? "Update Dockstation to " + v : "");
+        update.setVisibility(v != null ? View.VISIBLE : View.GONE);
+    }
+
+    void startUpdate() {
+        Updates.request(this);
+        update.setVisibility(View.GONE);
     }
 
     private LinearLayout row() {
@@ -167,6 +197,19 @@ public final class TouchpadActivity extends Activity {
         afterKey();
         link.close();
         super.onDestroy();
+    }
+
+    private static final class UpdateListener implements View.OnClickListener {
+        private final TouchpadActivity owner;
+
+        UpdateListener(TouchpadActivity owner) {
+            this.owner = owner;
+        }
+
+        @Override
+        public void onClick(View v) {
+            owner.startUpdate();
+        }
     }
 
     private static final class KeyListener implements View.OnClickListener {

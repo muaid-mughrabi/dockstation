@@ -13,8 +13,8 @@
 #       play <url> <seconds>: the video in mpv on X, with the phone's hardware decoder
 #       touchmode: Linux on the phone screen: touch <-> pointer
 #       cast: start or stop casting Linux to a Chromecast
-#       update: install the newest Dockstation release (update.py apply; the icon's long-press menu
-#       shows "Update to <version>" while there is one: update.py check, about once a day)
+#       update: install the newest Dockstation release (update.py apply; the app's Touchpad screen
+#       shows an "Update Dockstation to <version>" bar while there is one: update.py check, daily)
 #
 #   dockstationd.sh ensure    start in the background unless already running (used by ~/.bashrc)
 #   dockstationd.sh restart   a new dockstationd (after an update), keeping the desktop, a cast,
@@ -273,7 +273,7 @@ ensure_requests() {   # request.py: the Dockstation app's way to ask (e.g. "star
   echo $! > "$pidfile"
 }
 # Updates: whether there is a newer release, about once a day (after a successful check; at most
-# hourly attempts while offline). Only the app's long-press menu shows it (update.py check).
+# hourly attempts while offline). Only the app's Touchpad screen shows it (update.py check).
 update_check() {
   local now checked
   [[ -e $STATE/no-update-check ]] && return 0

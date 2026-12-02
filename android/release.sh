@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publish a Dockstation release on GitHub: what phones update to (termux/update.py, the
-# "Update to <version>" entry in the Dockstation icon's long-press menu).
+# "Update Dockstation to <version>" bar on the app's Touchpad screen).
 #
 #   android/release.sh [--dry-run]
 #
@@ -44,5 +44,5 @@ cp "$SENDER" "$out/dockstation-cast-sender"
 ls -l "$out"/dockstation-*
 if [[ $DRY == --dry-run ]]; then echo "dry run: not published"; exit 0; fi
 gh release create "$TAG" --title "Dockstation $VERSION" --target main \
-  --notes "Phones with Dockstation 0.20 or newer show **Update to $VERSION** in the Dockstation icon's long-press menu. Otherwise: \`git pull\`, \`android/termux.sh push\` and \`android/install-app.sh\` (see AGENTS.md)." \
+  --notes "Phones with Dockstation 0.20 or newer show **Update Dockstation to $VERSION** at the top of the Touchpad screen (long-press Dockstation → Touchpad). Otherwise: \`git pull\`, \`android/termux.sh push\` and \`android/install-app.sh\` (see AGENTS.md)." \
   "$out/dockstation-$VERSION.tar.gz" "$out/dockstation-$VERSION.apk" "$out/dockstation-cast-sender"

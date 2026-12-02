@@ -1,10 +1,10 @@
 #!/data/data/com.termux/files/usr/bin/python3
 """Updates Dockstation from its GitHub releases. Runs inside Termux.
 
-  update.py check      is there a newer release? Tells the app, which shows "Update to <version>"
-                       in the Dockstation icon's long-press menu while there is one (nothing else
-                       is shown). dockstationd runs it about once a day. Exit 0 if there is one.
-  update.py apply      install the newest release (the menu entry; dockstationd runs it detached)
+  update.py check      is there a newer release? Tells the app, which shows an "Update Dockstation
+                       to <version>" bar at the top of its Touchpad screen while there is one
+                       (nothing else is shown). dockstationd runs it about once a day. Exit 0 if so.
+  update.py apply      install the newest release (that bar; dockstationd runs it detached)
   update.py rollback   go back to the scripts before the last update (~/dockstation.old)
 
 A release has three files, each checked against the SHA-256 GitHub lists for it:

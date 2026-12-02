@@ -15,8 +15,7 @@ import android.view.Display;
  * Long-press shortcuts (res/xml/shortcuts.xml): Linux files, Linux desktop (ACTION_DESKTOP: on the
  * monitor if one is connected, else on the phone; no touchpad), Touchpad, Cast to TV (ACTION_CAST:
  * dockstationd starts or stops casting Linux to a Chromecast, termux/cast.sh, and shows Linux on
- * the phone as its touch screen). "Update to X" (Updates.ACTION_UPDATE; only while there is an
- * update): dockstationd installs it (termux/update.py), and Android then asks to update the app.
+ * the phone as its touch screen).
  */
 public final class LinuxActivity extends Activity {
     static final String ACTION_DESKTOP = "app.dockstation.DESKTOP";
@@ -27,11 +26,6 @@ public final class LinuxActivity extends Activity {
         super.onCreate(state);
         if (ACTION_CAST.equals(getIntent().getAction())) {
             Requests.send(this, "cast", new ReplyToast(getApplicationContext(), "Looking for the TV…", "Casting stopped"));
-            finish();
-            return;
-        }
-        if (Updates.ACTION_UPDATE.equals(getIntent().getAction())) {
-            Requests.send(this, "update", new ReplyToast(getApplicationContext(), "Updating Dockstation…", null));
             finish();
             return;
         }

@@ -23,7 +23,7 @@ and the file manager — overlapping, resizable windows.*
 
 | You want to… | Do this |
 |---|---|
-| Know the icon | The app has one icon, **Dockstation**. Tap: Linux on the monitor plus the phone as its touchpad (monitor connected), or Linux on the phone (no monitor). Long-press: **Linux files**, **Linux desktop**, **Touchpad**, **Cast to TV**, and **Update to …** while a new version is out. |
+| Know the icon | The app has one icon, **Dockstation**. Tap: Linux on the monitor plus the phone as its touchpad (monitor connected), or Linux on the phone (no monitor). Long-press: **Linux files**, **Linux desktop**, **Touchpad**, **Cast to TV**. |
 | Use the desktop | Plug the phone into the monitor. The Linux desktop starts and appears full screen (a few seconds). |
 | Use the phone at the same time | Just use it. Touch and the on-screen keyboard work on the phone; the external keyboard keeps typing into Linux and the mouse stays on the monitor. Clicking on the monitor makes it the active screen again. |
 | Use the monitor without a keyboard or mouse | The phone becomes touchpad and keyboard: it opens by itself when you plug in a monitor with no keyboard or mouse connected, or tap the **Dockstation** icon on the phone while a monitor is connected. One finger moves the pointer, tap = click, two fingers scroll (two-finger tap = right click), hold still then move = drag. **⌨** opens Android's keyboard, which types into Linux (any language); Esc, Tab, Ctrl, Alt, Super, Home/End and arrows are on the key rows (Ctrl/Alt/Super stay held for the next key or click). |
@@ -38,7 +38,7 @@ and the file manager — overlapping, resizable windows.*
 | Open Linux files in Android apps | Long-press the **Dockstation** icon → **Linux files** → **Linux**. See [Linux files on Android](#linux-files-on-android). |
 | Stop using the monitor | Unplug. Playing media pauses (like unplugging headphones); Linux keeps running with apps open; the phone returns to its home screen. |
 | After a phone reboot | Nothing: the Dockstation app opens Termux once at boot, which starts everything. |
-| Update Dockstation | When a new version is out, long-press **Dockstation** → **Update to …** (the entry is there only then; no notifications). It updates the scripts, Linux's setup and Cast to TV, keeps the desktop running, and Android then asks to update the app (**Update**). The phone looks about once a day ([updates](#updates)). |
+| Update Dockstation | When a new version is out, long-press **Dockstation** → **Touchpad**: a bar **Update Dockstation to …** is at the top (only then; no notifications). It updates the scripts, Linux's setup and Cast to TV, keeps the desktop running, and Android then asks to update the app (**Update**). The phone looks about once a day ([updates](#updates)). |
 
 ![VS Code and htop side by side on the phone's Linux desktop](docs/screenshots/coding-vscode.jpg)
 *Real desktop software runs natively on the phone's ARM CPU: VS Code editing this repository (its
@@ -152,9 +152,10 @@ other than "localhost".
 ## Updates
 
 About once a day the background helper asks GitHub whether there is a newer
-[release](https://github.com/muaid-mughrabi/dockstation/releases); nothing is shown except the
-**Update to …** entry in the Dockstation icon's long-press menu (most launchers show four entries,
-so it takes **Cast to TV**'s place until the update is done). Choosing it (`termux/update.py`):
+[release](https://github.com/muaid-mughrabi/dockstation/releases); nothing is shown except an
+**Update Dockstation to …** bar at the top of the app's **Touchpad** screen (long-press
+**Dockstation** → **Touchpad**). Not in the long-press menu: launchers show four entries there, so
+it would push one out. Tapping the bar (`termux/update.py`):
 
 | Part | What happens |
 |---|---|
@@ -226,7 +227,7 @@ Termux:X11 and Debian's own packages update as before (Play Store, `install-term
 | Android interference: edge bars, keyboard toolbar, system shortcuts, caption bar | done |
 | Wireless display (Miracast) detection | done (untested) |
 | Cast to TV (Chromecast, no TV app, sound) | done (one Chromecast tested) |
-| Updates from the phone (long-press menu; scripts, Linux setup, Cast sender, app) | done |
+| Updates from the phone (Touchpad screen; scripts, Linux setup, Cast sender, app) | done |
 | GPU acceleration: Turnip/Zink (Brave by default), VirGL per app | done (Turnip optional, ~30 min build) |
 | Scaling/theme, keyboard layout, phone storage in Linux, more apps | planned |
 
@@ -240,7 +241,7 @@ Termux:X11 and Debian's own packages update as before (Play Store, `install-term
 | `termux/dockstationd.sh` | Phone (Termux) | Monitor detection, desktop start, sshd, switch requests |
 | `termux/request.py` | Phone (Termux) | Requests from the app (start Linux on the phone, Cast to TV), passed to dockstationd |
 | `termux/cast.sh`, `termux/cast.py` | Phone (Termux) | Cast to TV: find Chromecasts (mDNS), start/stop the sender, the "TV" sound output |
-| `termux/update.py` | Phone (Termux) | Updates from GitHub releases: daily check (the long-press entry), install, rollback |
+| `termux/update.py` | Phone (Termux) | Updates from GitHub releases: daily check (the Touchpad screen's update bar), install, rollback |
 | `debian/cast/` | Computer (Docker) → Debian | Cast sender: Open Screen pinned + `openscreen-live.patch` (live screen and sound), cross-built for arm64 |
 | `termux/desktop.sh` | Phone (Termux) | `start` / `stop` / `status` of X, audio, VirGL, input receiver and XFCE |
 | `termux/x11.sh`, `termux/x11-prefs.sh` | Phone (Termux) | X server; Termux:X11 preferences |

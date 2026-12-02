@@ -5,9 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
-import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
-import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -24,40 +22,51 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Collections;
 
 /**
  * Updates (termux/update.py does the work; the app only shows and installs):
- *   "Update to X" in the icon's long-press menu while a newer release exists (a dynamic shortcut,
- *   set and removed by update.py through CommandReceiver; nothing else is shown);
+ *   an "Update to X" button at the top of the Touchpad screen while a newer release exists (set
+ *   and cleared by update.py through CommandReceiver; nothing else is shown: no notification,
+ *   and not in the long-press menu, where this launcher shows only four entries);
  *   the new app itself: downloaded from this project's GitHub releases, checked against the
  *   SHA-256 GitHub lists, and handed to Android's installer, which asks "Update this app?".
  */
 final class Updates {
-    static final String ACTION_UPDATE = "app.dockstation.UPDATE";
-    private static final String SHORTCUT = "update";
     private static final String DOWNLOADS = "https://github.com/muaid-mughrabi/dockstation/releases/download/";
 
     private Updates() {
     }
 
-    /** The menu entry; version null or empty: no update, no entry. */
+    /** The waiting update; version null or empty: none. */
     static void setAvailable(Context c, String version) {
+        Prefs.setUpdateVersion(c, version == null || version.isEmpty() ? null : version);
         ShortcutManager sm = c.getSystemService(ShortcutManager.class);
-        if (sm == null) return;
-        if (version == null || version.isEmpty()) {
-            sm.removeDynamicShortcuts(Collections.singletonList(SHORTCUT));
-            return;
+        if (sm != null) sm.removeAllDynamicShortcuts();   // 0.20 test builds put an entry there
+    }
+
+    /** The waiting update's version, or null. (update.py clears it once installed; the app does
+     *  not compare with its own version: the scripts may be behind it.) */
+    static String available(Context c) {
+        return Prefs.updateVersion(c);
+    }
+
+    /** Asks dockstationd to install the update (request.py "update"); its answer as a message. */
+    static void request(Context c) {
+        Requests.send(c, "update", new Answer(c.getApplicationContext()));
+    }
+
+    private static final class Answer implements Requests.Reply {
+        private final Context c;
+
+        Answer(Context c) {
+            this.c = c;
         }
-        Intent intent = new Intent(ACTION_UPDATE).setClass(c, LinuxActivity.class);
-        ShortcutInfo s = new ShortcutInfo.Builder(c, SHORTCUT)
-                .setShortLabel("Update to " + version)
-                .setLongLabel("Update Dockstation to " + version)
-                .setIcon(Icon.createWithResource(c, R.drawable.ic_update))
-                .setIntent(intent)
-                .setRank(0)
-                .build();
-        sm.setDynamicShortcuts(Collections.singletonList(s));
+
+        @Override
+        public void onReply(String reply) {
+            toast(c, reply != null && reply.startsWith("ok") ? "Updating Dockstation…"
+                    : "Dockstation is not running in Termux");
+        }
     }
 
     /** Newer than this app (versionName "0.19" vs "0.20")? */

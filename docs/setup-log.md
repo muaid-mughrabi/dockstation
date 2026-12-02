@@ -876,11 +876,12 @@ as an extra that nothing depends on.
   `android/lib.sh dock_stage`, with `VERSION`), `dockstation-<v>.apk`, `dockstation-cast-sender`
   (`android/release.sh`; it refuses a sender older than `openscreen-live.patch`,
   `out/dockstation-cast-sender.source`). The phone checks each against GitHub's SHA-256.
-- The user found an "update available" notification invasive: the only sign is a dynamic shortcut
-  **Update to <v>** in the icon's long-press menu, set by `update.py check` (dockstationd, about
-  once a day) through CommandReceiver (`update`, only with the app's token). This launcher
-  (RedMagic) shows four entries: the update entry takes Cast to TV's place meanwhile
-  (`maxShortcutsPerActivity` is 15; the launcher shows four).
+- The user found an "update available" notification invasive. First try: a dynamic shortcut
+  **Update to <v>** in the icon's long-press menu. This launcher (RedMagic) shows only four
+  entries (`maxShortcutsPerActivity` is 15), so Cast to TV disappeared while an update waited:
+  not acceptable. Now: an **Update Dockstation to <v>** bar at the top of the Touchpad screen
+  (long-press → Touchpad), only while an update waits; `update.py check` (dockstationd, about once
+  a day) sets it through CommandReceiver (`update`, only with the app's token; kept in Prefs).
 - `update.py apply`: downloads and checks everything first; swaps `~/dockstation` (old one kept as
   `~/dockstation.old`, rename so running scripts keep their files); `dockstationd.sh restart` (only
   dockstationd and request.py; the shown monitor is handed over in `~/.dockstation/restart-shown`
