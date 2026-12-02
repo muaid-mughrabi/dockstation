@@ -163,7 +163,7 @@ it would push one out. Tapping the bar (`termux/update.py`):
 | Background helper | Restarted; the desktop, a cast, the monitor and your services carry on |
 | Linux's setup | `install-desktop.sh` runs again, only if it changed (minutes) |
 | Cast to TV's sender | Replaced, only if it changed and Cast to TV is installed |
-| The app | Downloaded by the app itself; Android asks "Update this app?" |
+| The app | Downloaded by the app itself; Android asks "Update this app?" (some phones first offer a Play Protect scan, or want a fingerprint, as for any app from outside the Play Store) |
 
 Every file is checked against the SHA-256 that GitHub lists for it. Log:
 `~/.dockstation/update.log`. No daily check: `touch ~/.dockstation/no-update-check`. Termux,

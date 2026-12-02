@@ -48,7 +48,8 @@ SETUP = ("install-desktop.sh", "debian-provision.sh", "debian-dockstation-linux.
 
 def log(text):
     line = time.strftime("%F %T ") + text
-    print(line, flush=True)
+    if sys.stdout.isatty():   # run by hand; from dockstationd stdout is the log itself
+        print(line, flush=True)
     with open(LOG, "a") as f:
         f.write(line + "\n")
 

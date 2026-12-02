@@ -895,3 +895,8 @@ as an extra that nothing depends on.
   InstallStatusReceiver opens that question (the app may open screens from the background:
   "Display over other apps"). After the update `MY_PACKAGE_REPLACED` puts the accessibility
   service back.
+- Tested 0.19 → 0.20 from the Touchpad bar: scripts swapped and dockstationd restarted in 6 s;
+  Android offered a Play Protect scan, then RedMagic asked for the fingerprint, then the app was
+  0.20 with its accessibility service on. `update.py rollback` and a second `apply` (with the
+  installed cast sender altered on purpose) also worked: the sender was replaced and its
+  libraries checked (~1.5 min, mostly the 10 MB download).
