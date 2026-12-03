@@ -900,3 +900,15 @@ as an extra that nothing depends on.
   0.20 with its accessibility service on. `update.py rollback` and a second `apply` (with the
   installed cast sender altered on purpose) also worked: the sender was replaced and its
   libraries checked (~1.5 min, mostly the 10 MB download).
+
+## 46. Cast to TV: choose the TV
+
+- Cast to TV started with the first Chromecast found (the last used first) without asking. Now the
+  long-press entry opens a picker (CastPickerActivity, a dialog): request.py answers `casts` with
+  cast.py's list (or `casting <ip> <name>` while casting: the entry then stops it, as before), the
+  person picks one, and the app sends `cast <ip> <name>` (request.py checks the address and keeps
+  only letters, digits, spaces and `.()'&+-` of the name) to dockstationd's `toggle_cast ip name`.
+  "No TV found on this Wi-Fi" when the list is empty. The app reads the whole answer now (it read
+  64 bytes).
+- Tested on eduroam (no Chromecast: "No TV found") and with a stand-in cast.py listing two TVs
+  (both shown). Casting to the chosen TV at home: to be confirmed.

@@ -1,7 +1,6 @@
 package app.dockstation;
 
 import android.app.Activity;
-import android.content.Context;
 import android.os.Bundle;
 import android.view.Display;
 
@@ -13,9 +12,9 @@ import android.view.Display;
  *   makes Termux:X11 show its pointer: InputRouterService.revealPointer.)
  *   Tapped on the phone without a monitor: Linux on the phone, started first if it was stopped.
  * Long-press shortcuts (res/xml/shortcuts.xml): Linux files, Linux desktop (ACTION_DESKTOP: on the
- * monitor if one is connected, else on the phone; no touchpad), Touchpad, Cast to TV (ACTION_CAST:
- * dockstationd starts or stops casting Linux to a Chromecast, termux/cast.sh, and shows Linux on
- * the phone as its touch screen).
+ * monitor if one is connected, else on the phone; no touchpad), Touchpad, Cast to TV (CastPickerActivity:
+ * which TV; dockstationd then casts Linux there, termux/cast.sh, and shows Linux on the phone as
+ * its touch screen).
  */
 public final class LinuxActivity extends Activity {
     static final String ACTION_DESKTOP = "app.dockstation.DESKTOP";
@@ -24,8 +23,8 @@ public final class LinuxActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (ACTION_CAST.equals(getIntent().getAction())) {
-            Requests.send(this, "cast", new ReplyToast(getApplicationContext(), "Looking for the TV…", "Casting stopped"));
+        if (ACTION_CAST.equals(getIntent().getAction())) {   // shortcuts pinned before 0.21
+            startActivity(new android.content.Intent(this, CastPickerActivity.class));
             finish();
             return;
         }
@@ -43,30 +42,5 @@ public final class LinuxActivity extends Activity {
             Screens.showLinux(this, Display.DEFAULT_DISPLAY);
         }
         finish();
-    }
-
-    /** What dockstationd answered (see termux/request.py), as a short message: "ok" / "ok start"
-     *  -> onStart, "ok stop" -> onStop. */
-    private static final class ReplyToast implements Requests.Reply {
-        private final Context context;
-        private final String onStart;
-        private final String onStop;
-
-        ReplyToast(Context context, String onStart, String onStop) {
-            this.context = context;
-            this.onStart = onStart;
-            this.onStop = onStop;
-        }
-
-        @Override
-        public void onReply(String reply) {
-            String text = "Dockstation is not running in Termux";
-            if ("ok stop".equals(reply) && onStop != null) {
-                text = onStop;
-            } else if (reply != null && reply.startsWith("ok")) {
-                text = onStart;
-            }
-            Updates.toast(context, text);
-        }
     }
 }

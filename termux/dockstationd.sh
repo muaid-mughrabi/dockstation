@@ -12,7 +12,8 @@
 #       echo android > /tmp/dockstation.cmd     (inside Debian; see /usr/local/bin/dockstation)
 #       play <url> <seconds>: the video in mpv on X, with the phone's hardware decoder
 #       touchmode: Linux on the phone screen: touch <-> pointer
-#       cast: start or stop casting Linux to a Chromecast
+#       cast [<ip> [name]]: start or stop casting Linux to a Chromecast (with an address: to that
+#       one, which the app's TV picker chose; without: the first found, or stop while casting)
 #       update: install the newest Dockstation release (update.py apply; the app's Touchpad screen
 #       shows an "Update Dockstation to <version>" bar while there is one: update.py check, daily)
 #
@@ -146,15 +147,19 @@ notify() {   # title message — a notification on the Linux desktop (in the bac
       > /dev/null 2>&1 & )
 }
 # Cast to TV ("cast"): only without a monitor (the monitor would take Linux's size back).
-toggle_cast() {
-  if "$HERE/cast.sh" status; then stop_cast "stopped"; notify "Casting stopped" ""; return; fi
+toggle_cast() {   # [ip [name]] — the TV the app's picker chose (another one while casting: switch)
+  local ip=${1:-} name=${2:-}
+  if "$HERE/cast.sh" status; then
+    stop_cast "stopped"
+    [[ -z $ip ]] && { notify "Casting stopped" ""; return; }
+  fi
   if [[ -n $shown ]]; then
     log "cast: not while a monitor is connected"; notify "Cast to TV" "Unplug the monitor first"; return
   fi
   "$HERE/cast.sh" installed || { log "cast: the sender is not installed (debian/cast/build.sh)"; return; }
   "$HERE/desktop.sh" start >> "$LOG" 2>&1
-  local ip name
-  read -r ip name < <("$HERE/cast.sh" find 2>> "$LOG" | head -1)
+  [[ -n $ip ]] || read -r ip name < <("$HERE/cast.sh" find 2>> "$LOG" | head -1)
+  [[ -n $ip && -z $name ]] && name=Chromecast
   if [[ -z ${ip:-} ]]; then
     log "cast: no Chromecast found on the Wi-Fi"
     x11_profile phone; app linux 0
@@ -379,6 +384,7 @@ run() {
         check) ;;   # stream.py: a TV connected or left, look at the displays now
         touchmode) toggle_touch_mode ;;
         cast) toggle_cast ;;
+        cast\ *) read -r _ ip name <<< "$line"; toggle_cast "$ip" "$name" ;;
         update) start_update ;;
         reveal) [[ -n $shown && -z $shown_stream ]] && reveal_pointer "$shown" ;;   # the app took the mouse
         play\ *) read -r _ url start <<< "$line"; play_video "$url" "$start" ;;

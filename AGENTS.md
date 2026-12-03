@@ -160,7 +160,7 @@ and takes 20–40 minutes (kept in the Docker volume `dockstation-cast` for rebu
 debian/cast/build.sh --install
 ```
 **Verify:** it ends with `installed` and `libraries ok`; on the phone (no monitor), long-press
-**Dockstation** → **Cast to TV**: within ~10 s the TV shows the Linux desktop at 1920×1080, and
+**Dockstation** → **Cast to TV** → the TV in the list: within ~10 s the TV shows the Linux desktop at 1920×1080, and
 `android/termux.sh '~/dockstation/cast.sh status && echo casting'` prints `casting`. The log is
 `~/.dockstation/cast.log`. **Cast to TV** again stops it.
 

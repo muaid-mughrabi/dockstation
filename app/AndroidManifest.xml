@@ -3,8 +3,8 @@
      (open an activity on a chosen display), on request of dockstationd in Termux. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.dockstation"
-    android:versionCode="20"
-    android:versionName="0.20">
+    android:versionCode="21"
+    android:versionName="0.21">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Local connections (127.0.0.1): dockstation-input, Linux's phone-speaker audio, and
@@ -68,6 +68,17 @@
             android:icon="@drawable/ic_files"
             android:label="Linux files"
             android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+        </activity>
+
+        <!-- "Cast to TV" (shortcut): which TV, from the Chromecasts on the Wi-Fi; stops a cast. -->
+        <activity
+            android:name=".CastPickerActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:icon="@drawable/ic_cast"
+            android:label="Cast to TV"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
         </activity>

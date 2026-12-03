@@ -54,14 +54,17 @@ final class Requests {
         public void run() {
             try (Socket s = new Socket()) {
                 s.connect(new InetSocketAddress("127.0.0.1", PORT), 1000);
-                s.setSoTimeout(3000);
+                s.setSoTimeout(20000);   // "casts" looks for Chromecasts first (~2 s)
                 OutputStream out = s.getOutputStream();
                 out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
                 out.flush();
-                byte[] buffer = new byte[64];
+                // The whole answer (request.py closes the connection after it; a list may be long).
+                java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
+                byte[] buffer = new byte[1024];
                 InputStream in = s.getInputStream();
-                int n = in.read(buffer);
-                String answer = n > 0 ? new String(buffer, 0, n, StandardCharsets.UTF_8).trim() : null;
+                int n;
+                while (all.size() < 16384 && (n = in.read(buffer)) > 0) all.write(buffer, 0, n);
+                String answer = all.size() > 0 ? new String(all.toByteArray(), StandardCharsets.UTF_8).trim() : null;
                 Log.i(Screens.TAG, "request: " + (answer != null ? answer : "no reply"));
                 if (reply != null) reply.onReply(answer);
             } catch (IOException e) {

@@ -37,8 +37,8 @@
         android:shortcutId="cast"
         android:shortcutShortLabel="@string/shortcut_cast">
         <intent
-            android:action="app.dockstation.CAST"
-            android:targetClass="app.dockstation.LinuxActivity"
+            android:action="android.intent.action.VIEW"
+            android:targetClass="app.dockstation.CastPickerActivity"
             android:targetPackage="app.dockstation" />
     </shortcut>
 </shortcuts>

@@ -43,7 +43,7 @@ and the file manager — overlapping, resizable windows.*
 | Install Blender | Needs the GPU step first (see `AGENTS.md`): `android/termux.sh 'proot-distro login --isolated --shared-tmp debian -- bash -s < ~/dockstation/apps/blender.sh'` |
 | Install VS Code | `android/termux.sh 'proot-distro login --isolated --shared-tmp -e LINUX_USER=<user> debian -- bash -s < ~/dockstation/apps/vscode.sh'` |
 | Use Linux on the phone itself | Tap **Dockstation** on the phone (no monitor connected). It starts Linux if it was stopped (a few seconds; Termux:X11 says "Not connected" meanwhile) and shows the desktop on the phone screen. Touch works directly (tap where you mean). One key row at the bottom: **keyboard** (opens Android's keyboard, which types into Linux), Esc, Tab, Ctrl, Alt, arrows (swipe up on them for Home, PgUp, PgDn, End). Swipe down to hide or show the row. The bar's **TOUCH** key switches between touch (tap = click where you tap, touch and move = drag) and a pointer you steer like on a touchpad (remembered; swipe up on it for Termux:X11's preferences). |
-| Show Linux on a Chromecast | Long-press **Dockstation** → **Cast to TV** (no monitor connected; the phone and the Chromecast on the same Wi-Fi). Linux switches to 1920×1080 and plays on the TV with sound; the phone shows it small and stays its touch screen and keyboard. **Cast to TV** again stops it (Linux goes back to the phone's size, sound to its previous output). See [Chromecast](#wireless-instead-of-usb-c). |
+| Show Linux on a Chromecast | Long-press **Dockstation** → **Cast to TV**, then pick the TV from the list (the Chromecasts on this Wi-Fi, the last one used first; no monitor connected). Linux switches to 1920×1080 and plays on the TV with sound; the phone shows it small and stays its touch screen and keyboard. **Cast to TV** again stops it (Linux goes back to the phone's size, sound to its previous output). See [Chromecast](#wireless-instead-of-usb-c). |
 | Open Linux files in Android apps | Long-press the **Dockstation** icon → **Linux files** → **Linux**. See [Linux files on Android](#linux-files-on-android). |
 | Stop using the monitor | Unplug. Playing media pauses (like unplugging headphones); Linux keeps running with apps open; the phone returns to its home screen. |
 | After a phone reboot | Nothing: the Dockstation app opens Termux once at boot, which starts everything. |
@@ -112,8 +112,8 @@ display** settings with a Miracast receiver (many smart TVs, a Windows PC's "Wir
 dongles). But the receiver picks the resolution: the TV tested here announces 640×480 as its
 preferred mode and the phone follows, so the desktop was blurry and oversized. Expect some lag too.
 
-**Chromecast (Cast to TV).** Long-press the **Dockstation** icon → **Cast to TV** (again: stop). The
-phone finds the Chromecast on the Wi-Fi and plays the Linux desktop on it at 1920×1080, with
+**Chromecast (Cast to TV).** Long-press the **Dockstation** icon → **Cast to TV** → pick the TV (again:
+stop). The phone lists the Chromecasts on the Wi-Fi and plays the Linux desktop on the chosen one at 1920×1080, with
 sound; the phone shows the same desktop small and is its touch screen and keyboard (or use a
 Bluetooth keyboard and mouse). Nothing is installed on the TV and no Google registration is
 needed: the Chromecast's built-in mirroring receiver (what Chrome's *Cast tab* uses) receives a
