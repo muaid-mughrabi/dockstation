@@ -18,6 +18,8 @@ hostname_opt() {
   local h; h=$(cat "$STATE/hostname" 2>/dev/null) || return 0
   [[ $h =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] && printf -- '--hostname %s' "$h"
 }
+# Phone folders listed in ~/.dockstation/shared-folders appear in Linux.
+source "$HERE/shared-folders.sh"
 
 # On the Play Store build of Termux, programs run via Android's linker, so the process name is
 # not the program name: match on the full command path instead of using pgrep -x.
@@ -92,7 +94,9 @@ case "${1:-status}" in
       # emulation cannot start its helper here ('expected absolute path: "--shm-helper"') and the
       # asking program dies (xfdesktop on a screen-size change: black wallpaper). Without it,
       # shmget simply fails and X programs draw without MIT-SHM. Setup log 41.
+      mapfile -t shares < <(shared_folders)
       setsid proot-distro login --isolated --shared-tmp --no-sysvipc --user "$LINUX_USER" $(hostname_opt) \
+        "${shares[@]}" \
         -e DISPLAY=:0 -e PULSE_SERVER=tcp:127.0.0.1 -e NO_AT_BRIDGE=1 -e LIBGL_DRI3_DISABLE=1 \
         debian -- dbus-launch --exit-with-session startxfce4 > "$STATE/xfce.log" 2>&1 < /dev/null &
       echo $! > "$SESSION_PID"

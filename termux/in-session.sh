@@ -12,12 +12,14 @@ hostname_opt() {
   local h; h=$(cat "$STATE/hostname" 2>/dev/null) || return 0
   [[ $h =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] && printf -- '--hostname %s' "$h"
 }
+source "$(dirname "$0")/shared-folders.sh"
 
 pid=$(pgrep -x xfce4-session | head -1) || { echo "XFCE is not running" >&2; exit 1; }
 bus=$(tr '\0' '\n' < "/proc/$pid/environ" | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p')
+mapfile -t shares < <(shared_folders)
 
 proot-distro login --isolated --shared-tmp --no-sysvipc --user "$LINUX_USER" $(hostname_opt) \
-  -e DISPLAY=:0 -e DBUS_SESSION_BUS_ADDRESS="$bus" -e PULSE_SERVER=tcp:127.0.0.1 \
+  "${shares[@]}" -e DISPLAY=:0 -e DBUS_SESSION_BUS_ADDRESS="$bus" -e PULSE_SERVER=tcp:127.0.0.1 \
   -e NO_AT_BRIDGE=1 -e LIBGL_DRI3_DISABLE=1 \
   debian -- bash -lc "$*"
 # Not "2> >(grep -v 'proot warning')": proot waits for that filter and the filter waits for

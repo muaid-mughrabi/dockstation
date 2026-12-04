@@ -158,6 +158,12 @@ Dockstation to *Allowed* (auto-start, secondary launch, background running), or 
 Termux a few minutes after the screen locks. `~/.dockstation/hostname` gives Linux a hostname
 other than "localhost".
 
+Linux sees none of the phone's storage by default. To share single folders, list them in
+`~/.dockstation/shared-folders`, one per line: the folder in phone storage, then where it appears in
+Linux, e.g. `Documents/Obsidian ~/Documents/Vaults`. Only those folders appear (read and write), in the
+desktop, `in-debian.sh` and services; Termux needs storage access (`termux-setup-storage`). Restart
+the desktop or service after a change.
+
 ## Updates
 
 About once a day the background helper asks GitHub whether there is a newer
