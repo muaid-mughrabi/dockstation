@@ -10,8 +10,11 @@ LINUX_USER=${1:-${LINUX_USER:-user}}
 CONTAINER=debian
 
 # Termux packages: X server (from x11-repo), container tool, audio, GPU server, X helpers.
-yes | pkg install x11-repo
-yes | pkg install proot-distro pulseaudio termux-x11-nightly virglrenderer-android \
+# -y, not `yes |`: with pipefail, `yes` dies of SIGPIPE once pkg is done and the script stops
+# with 141. A config file changed on the phone is kept (confold), as no one is there to ask.
+APT_YES=(-y -o Dpkg::Options::=--force-confold)
+pkg install "${APT_YES[@]}" x11-repo
+pkg install "${APT_YES[@]}" proot-distro pulseaudio termux-x11-nightly virglrenderer-android \
   xorg-xdpyinfo xdotool
 
 if ! proot-distro list 2>&1 | sed "s/\x1b\[[0-9;]*[A-Za-z]//g" | grep -qw "$CONTAINER"; then
