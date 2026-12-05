@@ -912,3 +912,80 @@ as an extra that nothing depends on.
   64 bytes).
 - Tested on eduroam (no Chromecast: "No TV found") and with a stand-in cast.py listing two TVs
   (both shown). Casting to the chosen TV at home: to be confirmed.
+
+## 47. A second phone, set up from Windows: RedMagic 7 Pro, Android 12
+
+- Set up by following AGENTS.md from a Windows 11 computer (Git Bash) over Wi-Fi adb. Termux and
+  its add-ons from GitHub. Entries 48–54 are what came up; each fix is its own pull request.
+
+## 48. Windows: every ssh command failed (shared connection)
+
+- `android/termux.sh` printed `mux_client_request_session: read from master failed` and
+  `Failed to connect to new control master`; nothing ran on the phone. Git Bash's ssh starts the
+  shared connection (ControlMaster) but cannot reach it through its socket.
+- Fix (PR #1): on Git Bash, MSYS and Cygwin, lib.sh connects without a shared connection and with
+  no socket path, so an old socket is not tried either. macOS and Linux unchanged.
+
+## 49. install-desktop.sh stopped with exit code 141
+
+- `yes | pkg install …` under `pipefail`: `yes` dies of SIGPIPE once pkg is done, and the script
+  stopped before making the Debian container.
+- Fix (PR #2): `pkg install -y -o Dpkg::Options::=--force-confold` (a config file changed on the
+  phone is kept; `yes` used to replace it).
+
+## 50. settings.sh revert would set another phone's values
+
+- The baseline column is this list's first phone. On the RedMagic, desktop mode and freeform were
+  unset, `stay_on_while_plugged_in` 7, the freezer unset: revert would have turned desktop mode
+  and floating windows on and set Stay awake to 0. `status` printed `Invalid command:
+  get_sync_disabled_for_tests` (Android 12 has no such command; `set_sync_…` works).
+- Fix (PR #3): the first `apply` saves the phone's own values on the phone
+  (`/data/local/tmp/dockstation-settings-before`); `revert` restores them, else the list.
+- Under Git Bash, an adb argument starting with `/` becomes a Windows path
+  (`C:/Program Files/Git/data/…`): pass phone paths inside the command string.
+
+## 51. The TOUCH/POINTER key did nothing, then took 1.6 s
+
+- Termux:X11 answers CHANGE_PREFERENCE with "Done" and result code 2; `am` exits with that 2, so
+  `x11_set` failed every time, `x11_profile_now` was never `phone`, and the key logged
+  `touchmode: only for Linux on the phone screen`.
+- Once that worked, a switch took ~1.6 s: `am` starts a Java process (~1.4 s); each helper program
+  costs ~30 ms on this phone and the toggle started about eight.
+- Fix (PR #4): success = Termux:X11's answer; the broadcast through `cmd activity broadcast
+  --user <n>` (40–70 ms; `am` as the fallback), no helper programs in the toggle, and the Linux
+  side writes to the FIFO opened read-write (no `timeout`, no second shell). The label shows
+  0.14–0.27 s after the touch. Termux:X11 itself waits 100 ms before applying any setting
+  (`MainActivity.onPreferencesChanged`); not changed here.
+
+## 52. Nothing started after a reboot behind the lock screen
+
+- The app opening Termux at boot did nothing while the lock screen showed (Android 12): no
+  dockstationd, no sshd until Termux was opened by hand. Termux:Boot (from GitHub, like Termux)
+  with a script running `dockstationd.sh ensure` started it within ~40 s, still locked.
+- Then, some time later, `dockstation touchmode` in Linux said `dockstationd is not running` and
+  new X programs could not start: with no session left, Termux stops its service and empties
+  `$PREFIX/tmp` (dockstationd's FIFO, the X server's socket).
+- Fix (PR #5): install writes `~/.termux/boot/10-dockstation`, which ends in `exec sleep infinity`
+  so the service stays; dockstationd makes the FIFO again if it is gone.
+
+## 53. Black area for 1–2 s after rotating or closing the keyboard
+
+- XFCE's default wallpaper (`/usr/share/backgrounds/xfce/xfce-x.svg`) is drawn again from scratch
+  by xfdesktop at each size change: 2.1 s of CPU through proot. Turning upright: lower 58% black
+  for 2.4 s; closing the keyboard: ~1.1 s.
+- Fix (PR #6): install renders it once as a 2400×1350 PNG (`rsvg-convert`); the login setup uses
+  it where the default is still set. Black gone after 0.8 s (upright) and 0.4–0.7 s (keyboard).
+- xfdesktop 4.20 keeps the wallpaper per RandR monitor name: `monitorbuiltin` for Termux:X11,
+  not `monitor0`.
+
+## 54. Android 12: pointer stutters in POINTER mode; no mouse takeover
+
+- With Termux:X11 built after 15 Nov 2026 (commit `cdfd3f9`: the cursor is its own SurfaceView,
+  moved with `setTranslation`), the pointer on Android 12 hardly moves: 0–6 frames drawn in a 3 s
+  swipe. The build of 12 Nov (`488dbbd`, from the project's GitHub Actions) draws ~86 frames/s.
+  Android 14 and newer are not affected. Not fixed here: install that build on Android 12 and
+  don't update Termux:X11.
+- `mouse=unsupported` in the app's status on Android 12: taking the mouse needs Android 14
+  (`setObservedMotionEventSources`). After plugging in, the mouse can stay on the phone's screen.
+- Not on this phone's Android: RedMagic's "Apps AI-control" (Known problems); the battery
+  setting that matters is set by `settings.sh apply`.

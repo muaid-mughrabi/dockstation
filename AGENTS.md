@@ -193,6 +193,8 @@ debian/cast/build.sh --install
 | `pkill -f <pattern>` over SSH kills your own session | The pattern matched your command line; use `pkill -f "[p]attern"` |
 | App build: `d8` NullPointerException | Inner/anonymous classes or lambdas → static nested classes only |
 | TV: "Wireless debugging is off" | Turn it on (phone, same Wi-Fi). If `stream.py check` still fails, pair again: `adb pair 127.0.0.1:<port> <code>` in Termux |
+| Nothing started after a reboot while the phone was locked | The app's opening of Termux at boot is blocked behind the lock screen (seen on Android 12) → install Termux:Boot from where Termux came from (GitHub, F-Droid) and open it once; install-desktop.sh wrote its script (setup log 52) |
+| Android 12: pointer barely moves or jumps in POINTER mode | Termux:X11 builds after commit `cdfd3f9` (15 Nov 2026) → install the 12 Nov build `488dbbd` from Termux:X11's GitHub Actions and don't update it (setup log 54) |
 
 ## Updating
 
