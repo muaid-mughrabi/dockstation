@@ -2,7 +2,8 @@
 # Show, apply or revert the Android settings the Dockstation relies on.
 #
 #   android/settings.sh status   show current values
-#   android/settings.sh apply    set the values the desktop needs
+#   android/settings.sh apply    set the values the desktop needs (the first time, after saving
+#                                the phone's own values on the phone)
 #   android/settings.sh revert   restore the values the phone had before this project
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -10,6 +11,8 @@ SERIAL=$(./connect.sh)
 s() { adb -s "$SERIAL" shell "$@"; }
 
 # namespace key  desired  baseline(value found on 2026-11-28 before any change; null = unset)
+# The baseline is the value on the phone this list was written on; revert uses it only for a
+# setting the phone's own saved values (BEFORE, below) lack.
 SETTINGS=(
   "global force_desktop_mode_on_external_displays 1 1"      # monitor is its own desktop, not a mirror
   # Floating (freeform) windows OFF: with them on, Android puts an invisible caption bar over the
@@ -41,18 +44,43 @@ PHANTOM_MAX=2147483647
 
 put() { if [[ $3 == null ]]; then s settings delete "$1" "$2" >/dev/null; else s settings put "$1" "$2" "$3"; fi; }
 
+# The phone's own values from before the first apply, one "<namespace>/<key> <value>" a line, kept
+# on the phone so any computer can revert them. Another phone's values differ from the baseline
+# column: one had stay_on_while_plugged_in=7 and no desktop-mode or freeform setting at all.
+# The path only ever inside a command string: Git Bash turns an argument starting with "/" into
+# a Windows path before adb sees it.
+BEFORE=/data/local/tmp/dockstation-settings-before
+before() {   # namespace key -> the saved value; fails when none was saved
+  s "cat $BEFORE 2>/dev/null" | tr -d '\r' |
+    awk -v k="$1/$2" '$1 == k { sub(/^[^ ]+ /, ""); print; f = 1 } END { exit !f }'
+}
+save_before() {   # once: a later apply would save values this project already set
+  [[ $(s "[ -f $BEFORE ] && echo saved" | tr -d '\r') == saved ]] && return
+  local lines=() row ns key
+  for row in "${SETTINGS[@]}"; do read -r ns key _ <<<"$row"
+    lines+=("$ns/$key $(s settings get "$ns" "$key" | tr -d '\r')"); done
+  s "cat > $BEFORE" < <(printf '%s\n' "${lines[@]}")
+  echo "saved the phone's own values in $BEFORE (for revert)"
+}
+
 case "${1:-status}" in
   status)
     for row in "${SETTINGS[@]}"; do read -r ns key want base <<<"$row"
-      printf '%-50s now=%-6s desired=%-6s baseline=%s\n' "$ns/$key" "$(s settings get "$ns" "$key")" "$want" "$base"; done
+      if saved=$(before "$ns" "$key"); then base=$saved; else base="$base (list)"; fi
+      printf '%-50s now=%-6s desired=%-6s before=%s\n' "$ns/$key" "$(s settings get "$ns" "$key")" "$want" "$base"; done
     printf '%-50s now=%-6s desired=%s\n' "device_config activity_manager/max_phantom_processes" \
       "$(s device_config get activity_manager max_phantom_processes)" "$PHANTOM_MAX"
-    printf '%-50s now=%s\n' "device_config sync (persistent = not reset by Google)" "$(s device_config get_sync_disabled_for_tests)"
+    # Android 12 has no get_sync_disabled_for_tests (it prints "Invalid command").
+    sync=$(s device_config get_sync_disabled_for_tests 2>/dev/null | grep -v '^Invalid command' || true)
+    printf '%-50s now=%s\n' "device_config sync (persistent = not reset by Google)" "${sync:-unknown}"
     printf '%-50s %s\n' "battery unrestricted" "$(s dumpsys deviceidle whitelist | grep -oE "$(IFS='|'; echo "${APPS[*]}")" | tr '\n' ' ')" ;;
   apply|revert)
+    [[ $1 == apply ]] && save_before
     for row in "${SETTINGS[@]}"; do read -r ns key want base <<<"$row"
-      val=$([[ $1 == apply ]] && echo "$want" || echo "$base")
+      if [[ $1 == apply ]]; then val=$want; elif ! val=$(before "$ns" "$key"); then val=$base; fi
       put "$ns" "$key" "$val"; echo "$ns/$key = $val"; done
+    # The next apply saves them again, from the phone as it is then.
+    [[ $1 == revert ]] && s "rm -f $BEFORE"
     for a in "${APPS[@]}"; do
       if [[ $1 == apply ]]; then
         s dumpsys deviceidle whitelist +"$a" > /dev/null
