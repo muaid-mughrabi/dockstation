@@ -31,7 +31,10 @@ case "$1" in
   *) echo "usage: dockstation android|linux|touchmode|play <url> [seconds]" >&2; exit 2 ;;
 esac
 [ -p "$FIFO" ] || { echo "dockstation: dockstationd is not running in Termux" >&2; exit 1; }
-timeout 2 sh -c 'echo "$1" > "$2"' sh "$line" "$FIFO"
+# Opened read-write (<>), the FIFO never blocks, so no `timeout` and no second shell are needed
+# (each program started in proot costs time: the touch-mode key should switch at once). With
+# dockstationd gone the line is simply dropped when the FIFO closes.
+printf '%s\n' "$line" 1<> "$FIFO"
 SH
 chmod 755 /usr/local/bin/dockstation
 

@@ -45,8 +45,23 @@ external_display() {   # id of the monitor (USB-C/HDMI, Miracast, or the TV stre
   echo "$d"
 }
 app() {   # cmd [display] — also hands the app the input token (explicit broadcast to its receiver)
-  am broadcast -n app.dockstation/.CommandReceiver -a app.dockstation.COMMAND \
-    --es cmd "$1" ${2:+--ei display "$2"} --es token "$("$HERE/desktop.sh" token)" > /dev/null 2>&1
+  broadcast -n app.dockstation/.CommandReceiver -a app.dockstation.COMMAND \
+    --es cmd "$1" ${2:+--ei display "$2"} --es token "$("$HERE/desktop.sh" token)"
+}
+# An Android broadcast; success = the receiver answered ("Broadcast completed"; Termux:X11's "Done"
+# may come with result code 2, which is passed on as the exit status, so that alone does not tell).
+# Android's own "cmd activity" takes ~60 ms; Termux's `am` starts a Java process (~1.4 s), so it is
+# only the fallback. An app may broadcast only as its own Android user, hence --user. The answer is
+# read with bash's own `read` from a file: no pipe or grep (each program costs ~30 ms on a phone).
+ANDROID_USER=$(( $(id -u) / 100000 ))
+broadcast() {   # am broadcast arguments
+  # One answer file per process (the main loop keeps reusing its own; subshells remove theirs).
+  local out="$PREFIX/tmp/dockstation-broadcast.$BASHPID" l ok=1
+  timeout 5 /system/bin/cmd activity broadcast --user "$ANDROID_USER" "$@" > "$out" 2>&1
+  while read -r l; do [[ $l == "Broadcast completed"* ]] && { ok=0; break; }; done < "$out"
+  [[ $BASHPID == "$$" ]] || rm -f "$out"
+  (( ok == 0 )) && return 0
+  timeout 20 am broadcast "$@" 2>&1 | grep -q 'Broadcast completed'
 }
 display_size() {   # "WxH" of display $1 as Android reports it
   cmd display get-displays 2>/dev/null | grep "displayId $1," | grep -oE 'real [0-9]+ x [0-9]+' \
@@ -71,20 +86,22 @@ show_linux() {   # display; retry until Linux really fills it (a re-plugged moni
 # Touch = Termux:X11's "Simulated touchscreen" (2: a touch is a mouse click/drag at that spot), not
 # "Direct touch" (3): after a direct touch Termux:X11 hides its pointer until it gets input of its own,
 # so a monitor plugged in afterwards showed no pointer at all (setup log 37/38).
-phone_touch_mode() { [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && echo 1 || echo 2; }
+# Kept in variables too, so the toggle starts no helper program.
+phone_touch=$(cat "$STATE/phone-touch" 2>/dev/null)
+KEYS_BASE=$(sed -n "s/^KEYS=\"\(.*\)\"\$/\1/p" "$HERE/x11-prefs.sh")
+phone_touch_mode() { [[ $phone_touch == pointer ]] && echo 1 || echo 2; }
 # Termux:X11 settings as one CHANGE_PREFERENCE broadcast (what termux-x11-preference sends, but
-# one call of ~0.6 s for all of them, and values may contain ":", which termux-x11-preference cuts).
+# one call for all of them, and values may contain ":", which termux-x11-preference cuts).
 x11_set() {   # name value [name value ...]
   local args=()
   while (( $# >= 2 )); do args+=(--es "$1" "$2"); shift 2; done
-  timeout 20 am broadcast -a com.termux.x11.CHANGE_PREFERENCE -p com.termux.x11 "${args[@]}" \
-    > /dev/null 2>&1
+  broadcast -a com.termux.x11.CHANGE_PREFERENCE -p com.termux.x11 "${args[@]}"
 }
-phone_keys() {   # the key bar (x11-prefs.sh's KEYS) with the mode key named after the current mode
-  local label=TOUCH
-  [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && label=POINTER
-  sed -n "s/^KEYS=\"\(.*\)\"\$/\1/p" "$HERE/x11-prefs.sh" | sed "s/display: 'TOUCH'/display: '$label'/"
+keys_for() {   # touch mode -> the key bar (x11-prefs.sh's KEYS) with the mode key named after it
+  local label=TOUCH; [[ $1 == pointer ]] && label=POINTER
+  REPLY=${KEYS_BASE/"display: 'TOUCH'"/"display: '$label'"}
 }
+phone_keys() { keys_for "$phone_touch"; echo "$REPLY"; }
 # A mouse while casting: the TV shows the pointer ~0.15 s late, so a slower pointer is easier to
 # aim (~/.dockstation/cast-pointer-speed, % of normal, default 60). Termux:X11's factor is the only
 # speed setting: it sends the mouse to X as positions (no X acceleration; X's own pointer control
@@ -132,9 +149,11 @@ reveal_pointer() {   # $1 = monitor display; at most every 5 s
 }
 toggle_touch_mode() {   # "touchmode": only for the phone screen (a monitor has a real mouse)
   [[ ${x11_profile_now:-} == phone || ${x11_profile_now:-} == cast ]] || { log "touchmode: only for Linux on the phone screen"; return; }
-  local next=pointer; [[ $(cat "$STATE/phone-touch" 2>/dev/null) == pointer ]] && next=direct
+  # The switch itself first, and without $(...) (each is a subshell, ~30 ms here).
+  local next=pointer mode=1; [[ $phone_touch == pointer ]] && { next=direct; mode=2; }
+  phone_touch=$next; keys_for "$next"
+  x11_set touchMode "$mode" extra_keys_config "$REPLY"   # the key shows the mode
   echo "$next" > "$STATE/phone-touch"
-  x11_set touchMode "$(phone_touch_mode)" extra_keys_config "$(phone_keys)"   # the key shows the mode
   local title="Touch mode" msg="Tap where you mean"
   [[ $next == pointer ]] && title="Pointer mode" msg="Steer the pointer like on a touchpad"
   ( timeout 20 "$HERE/in-session.sh" "notify-send -t 2500 -i input-touchpad '$title' '$msg'" \
