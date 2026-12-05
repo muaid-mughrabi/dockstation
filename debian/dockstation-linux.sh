@@ -48,6 +48,16 @@ apt-get install -y --no-install-recommends playerctl xprintidle >/dev/null
 # "Play in video player" (Ctrl+Alt+P): reads the browser tab's address, hands it to mpv on the
 # Termux side (hardware decoding, smooth 1080p60; the browser in proot manages ~16 fps on YouTube).
 apt-get install -y --no-install-recommends xdotool xclip x11-utils libnotify-bin >/dev/null
+# Wallpaper: XFCE's default picture is an SVG, which xfdesktop draws again from scratch, on the
+# CPU, each time the screen changes size (rotating, Android's keyboard, a monitor): ~2 s on a
+# phone, with the new area black meanwhile. The same picture as a PNG only needs scaling (~0.4 s).
+# dockstation-session-setup puts it where the default is still in use.
+apt-get install -y --no-install-recommends librsvg2-bin >/dev/null
+if [[ -f /usr/share/backgrounds/xfce/xfce-x.svg ]]; then
+  mkdir -p /usr/local/share/backgrounds
+  rsvg-convert -w 2400 -h 1350 /usr/share/backgrounds/xfce/xfce-x.svg \
+    -o /usr/local/share/backgrounds/dockstation-xfce-x.png
+fi
 cat > /usr/local/bin/dockstation-play-tab <<'SH'
 #!/bin/bash
 # Play the video of the browser tab in front in mpv (via dockstationd), from the same position,
@@ -270,6 +280,21 @@ if ! ls "$PANEL_DIR"/launcher-*/dockstation-android.desktop > /dev/null 2>&1; th
   restart_panel=1
 fi
 [[ -z ${restart_panel:-} ]] || xfce4-panel -r
+# The wallpaper as a PNG (see the install): for each screen and workspace still on XFCE's default
+# SVG, never over a picture someone chose. Zoomed, as the default is.
+png=/usr/local/share/backgrounds/dockstation-xfce-x.png
+if [[ -f $png ]]; then
+  workspaces=$(q -c xfwm4 -p /general/workspace_count 2>/dev/null || echo 4)
+  for mon in $(xrandr --listmonitors 2>/dev/null | awk 'NR > 1 { print $NF }'); do
+    for (( ws = 0; ws < workspaces; ws++ )); do
+      p=/backdrop/screen0/monitor$mon/workspace$ws
+      img=$(q -c xfce4-desktop -p "$p/last-image" 2>/dev/null)
+      [[ -z $img || $img == /usr/share/backgrounds/xfce/xfce-x.svg ]] || continue
+      q -c xfce4-desktop -p "$p/last-image" -n -t string -s "$png"
+      q -c xfce4-desktop -p "$p/image-style" -n -t int -s 5
+    done
+  done
+fi
 SH
 chmod 755 /usr/local/bin/dockstation-session-setup
 
