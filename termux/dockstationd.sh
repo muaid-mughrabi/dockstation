@@ -323,6 +323,11 @@ run() {
     else shown=""; shown_stream=""; fi
   fi
   while true; do
+    # Termux empties its tmp folder when its service stops (no session or task left): make the
+    # FIFO again if it went, or commands from Linux and the app's requests have nowhere to go.
+    if [[ ! -p $FIFO ]]; then
+      rm -f "$FIFO"; mkfifo -m 600 "$FIFO"; exec 3<> "$FIFO"; log "command FIFO made again"
+    fi
     ensure_sshd
     ensure_stream
     ensure_requests

@@ -36,4 +36,16 @@ echo "$LINUX_USER" > "$HOME/.dockstation/linux-user"
 # Linux's home folder for Android apps: Termux shows its home in Android's Files app (sidebar
 # "Termux"), and its provider follows this link (browse, open, edit; its search skips it).
 [[ -e $HOME/Linux ]] || ln -s "$PREFIX/var/lib/proot-distro/containers/$CONTAINER/rootfs/home/$LINUX_USER" "$HOME/Linux"
+# Start at boot with Termux:Boot too, if it is installed (Termux from GitHub or F-Droid): the app
+# opening Termux at boot does nothing while the lock screen shows (Android 12), Termux:Boot does.
+# The script then stays running: Termux stops its service once no session or task is left, and
+# empties its tmp folder with it (the X server's socket, dockstationd's FIFO).
+mkdir -p "$HOME/.termux/boot"
+cat > "$HOME/.termux/boot/10-dockstation" <<'SH'
+#!/data/data/com.termux/files/usr/bin/sh
+# Dockstation (Termux:Boot): start the helper at boot, even behind the lock screen.
+~/dockstation/dockstationd.sh ensure
+exec sleep infinity
+SH
+chmod 700 "$HOME/.termux/boot/10-dockstation"
 echo "Desktop installed for user '$LINUX_USER'. Start it with: ~/dockstation/desktop.sh start"

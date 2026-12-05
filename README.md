@@ -46,7 +46,7 @@ and the file manager — overlapping, resizable windows.*
 | Show Linux on a Chromecast | Long-press **Dockstation** → **Cast to TV**, then pick the TV from the list (the Chromecasts on this Wi-Fi, the last one used first; no monitor connected). Linux switches to 1920×1080 and plays on the TV with sound; the phone shows it small and stays its touch screen and keyboard. **Cast to TV** again stops it (Linux goes back to the phone's size, sound to its previous output). See [Chromecast](#wireless-instead-of-usb-c). |
 | Open Linux files in Android apps | Long-press the **Dockstation** icon → **Linux files** → **Linux**. See [Linux files on Android](#linux-files-on-android). |
 | Stop using the monitor | Unplug. Playing media pauses (like unplugging headphones); Linux keeps running with apps open; the phone returns to its home screen. |
-| After a phone reboot | Nothing: the Dockstation app opens Termux once at boot, which starts everything. |
+| After a phone reboot | Nothing: the Dockstation app opens Termux once at boot, which starts everything. Behind a lock screen some phones don't let it (seen on Android 12): with Termux from GitHub or F-Droid, install **Termux:Boot** from the same place and open it once; it starts everything at boot, locked or not. |
 | Update Dockstation | When a new version is out, long-press **Dockstation** → **Touchpad**: a bar **Update Dockstation to …** is at the top (only then; no notifications). It updates the scripts, Linux's setup and Cast to TV, keeps the desktop running, and Android then asks to update the app (**Update**). The phone looks about once a day ([updates](#updates)). |
 
 ![VS Code and htop side by side on the phone's Linux desktop](docs/screenshots/coding-vscode.jpg)
