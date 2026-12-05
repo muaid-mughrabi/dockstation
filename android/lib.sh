@@ -23,13 +23,17 @@ dock_ssh_target() {
     adb -s "$serial" forward tcp:18022 tcp:8022 > /dev/null
     DOCK_SSH_HOST=127.0.0.1; DOCK_SSH_PORT=18022
   fi
-  # One shared connection (multiplexing): fewer handshakes with the phone's sshd.
+  # One shared connection (multiplexing): fewer handshakes with the phone's sshd. Not on Windows
+  # (Git Bash, MSYS, Cygwin): there the ssh that makes the shared connection cannot be reached
+  # through its socket ("Failed to connect to new control master") and every command fails.
+  local mux=(-o "ControlPath=$HOME/.ssh/cm-dockstation-%C")
+  case $(uname -s) in MINGW*|MSYS*|CYGWIN*) mux=(-o ControlPath=none) ;; esac
   DOCK_SSH_OPTS=(-i "$DOCK_KEY" -p "$DOCK_SSH_PORT" -o ConnectTimeout=30
-                 -o StrictHostKeyChecking=accept-new -o ControlMaster=auto
-                 -o "ControlPath=$HOME/.ssh/cm-dockstation-%C" -o ControlPersist=120
+                 -o StrictHostKeyChecking=accept-new "${mux[@]}"
                  -o ServerAliveInterval=15)
+  [[ ${mux[1]} == ControlPath=none ]] || DOCK_SSH_OPTS+=(-o ControlMaster=auto -o ControlPersist=120)
   DOCK_SCP_OPTS=(-q -i "$DOCK_KEY" -P "$DOCK_SSH_PORT" -o StrictHostKeyChecking=accept-new
-                 -o "ControlPath=$HOME/.ssh/cm-dockstation-%C")
+                 "${mux[@]}")
 }
 
 # The version of everything (app, scripts, Linux setup): the app's versionName.
